@@ -92,18 +92,84 @@ Build in milestones. Each one should leave a working, deployable editor.
    move, delete; connect shapes with arrows; True/False labels on
    decision arrows; export to **PDF** and **PNG**; save and load a
    `.json` diagram file.
-2. **Classroom-ready**: snap-to-grid and alignment guides, clean
+2. **Test plan panel**: a toggle that opens a right-hand panel where
+   students write the test plan for the program they are planning (see
+   "Test plan panel" below). Build this next: the assignments' design
+   questions need it.
+3. **Classroom-ready**: snap-to-grid and alignment guides, clean
    right-angle arrow routing (especially loop-backs), undo/redo, autosave
    to the browser so a closed tab does not lose work, keyboard shortcuts,
    starter templates (`if`, `while`, `do-while`, `for`), the week-based
    shape palette.
-3. **Demo mode**: large, high-contrast rendering for a projector, and a
+4. **Demo mode**: large, high-contrast rendering for a projector, and a
    **trace mode** that steps through the diagram highlighting the current
    shape and showing variable values, to match the course's tracing
    exercises.
-4. **Later / optional**: export to TikZ using the styles above, so
+5. **Later / optional**: export to TikZ using the styles above, so
    diagrams drop straight into the course's `.tex` handouts; checking a
    student diagram against an answer key.
+
+## Test plan panel
+
+Since December 2026, Question 1 of most CPSC 100 assignments is a
+**design question**: students hand in a flow diagram and a test plan, and write
+no code. The editor is where they plan the program, so the test plan
+belongs beside the diagram.
+
+**What students see**
+
+- A **Test plan** toggle button in the toolbar opens and closes a panel
+  on the right of the canvas. The panel takes its own space and the
+  canvas gets narrower, so the panel never covers the diagram. It is
+  closed when the editor first opens; remember whether it was open
+  (with the autosave).
+- The panel holds one table with exactly these column headers, in this
+  order: **Input**, **Expected output**, **What this test checks**.
+  These are the words the assignment sheets use, so keep them.
+- Each row is one test, numbered Test 1, Test 2, ... A new diagram
+  starts with **three empty rows**. An **Add test** button adds a row
+  and each row has a delete button. There is no maximum: some
+  assignments ask for four or five tests.
+- Cells are multi-line text boxes that grow as you type. Input and
+  output often span several lines (several numbers typed, several lines
+  printed). **Input** and **Expected output** use the monospace font,
+  because the output must be written exactly as the program prints it.
+  **What this test checks** uses the normal font.
+- Tab and Shift+Tab move between cells. While the cursor is in a cell,
+  the diagram's keyboard shortcuts (Delete, Enter, undo) must not act on
+  the diagram.
+- The panel can be made wider or narrower by dragging its left edge. On
+  a narrow window it may sit below the canvas instead.
+- Every week's palette has the panel; Assignment 1 uses it.
+
+**What the editor must not do**
+
+- It does not fill in, suggest, check or work out expected outputs, and
+  it does not run anything. Working out the expected output by hand is
+  the point of the exercise (see the non-goals).
+- Empty cells show only a grey placeholder, e.g. "what you type", "the exact lines it prints", "e.g. the time is
+  under an hour".
+
+**Saving and exporting**
+
+- The tests are part of the diagram: add a `tests` list to the saved
+  JSON, e.g. `"tests": [{"input": "150\n1 30", "expected": "Average
+  speed: 100.0 km/h", "checks": "a normal trip"}]`. Bump the format
+  `version`; older files with no `tests` open with three empty rows.
+  Tests go into autosave and undo/redo like any other change.
+- **PDF and PNG exports include the test plan** as a table under the
+  diagram, with the same three headers, so one file holds everything
+  the design question asks for. Leave out empty rows. If every row is
+  empty, export the diagram alone. Add a checkbox in the export dialog,
+  on by default, to leave the table out. SVG export stays diagram only.
+- The JSON embedded in an exported file includes the tests, so a
+  submission reopens with its test plan.
+- In demo mode (milestone 4) the panel uses the large projector text
+  too.
+
+**Tests to add** (in `tests/`): the JSON round trip keeps the tests and
+their line breaks; an older file with no `tests` opens; an export with
+an empty test plan has no table; undo removes a typed row.
 
 ## Student submission rules
 
@@ -115,8 +181,10 @@ Build in milestones. Each one should leave a working, deployable editor.
 - **Embed the diagram's JSON in every exported PDF/SVG** (e.g. as PDF
   metadata or an attached file). This lets the instructor reopen a
   submission in the editor and makes automatic checking possible later.
+- Design questions (a diagram and a test plan, no code) are uploaded
+  as one exported PDF that holds both; see "Test plan panel".
 - Diagrams are graded on: (1) every step matches the student's actual
-  code; (2) correct flowchart symbols; (3) one box per meaningful step,
+  code (in a design question: the diagram solves the problem described); (2) correct flowchart symbols; (3) one box per meaningful step,
   not one box per line of code; (4) legible, accurate labels. The editor
   should make these easy to get right (clear shapes, readable text) but
   must not do the student's thinking for them: no auto-generating a
