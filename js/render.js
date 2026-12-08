@@ -16,7 +16,22 @@ const HEAD_LEN = 8;
 const HEAD_HALF = 3.2;
 const HEAD_INSET = 2.6;
 
-export function buildScene(diagram) {
+// Demo mode (projector): thicker lines, bigger arrowheads, stronger
+// fills and bold text, so the diagram reads from the back of the room.
+// Only the editor's screen uses it; exports always use the course look.
+const DEMO = {
+  stroke: 1.8,
+  arrow: 2,
+  head: 1.7,
+  fills: {
+    '#E6E6FF': '#C9C9FF',   // start/stop
+    '#FFE6CC': '#FFCF99',   // process, input/output
+    '#CCFFCC': '#A6F0A6',   // function
+  },
+};
+
+// `demo` draws the scene for a projector (see DEMO).
+export function buildScene(diagram, { demo = false } = {}) {
   const geo = layoutShapes(diagram);
   const routes = routeAll(diagram, geo);
   const arrows = [];
@@ -25,9 +40,9 @@ export function buildScene(diagram) {
     if (!route) continue;
     const fromDecision = findShape(diagram, a.from)?.type === 'decision';
     const label = a.label ? placeLabel(a.label, labelPositions(route.points, fromDecision), geo) : null;
-    arrows.push({ arrow: a, ...route, ...arrowParts(route.points), label });
+    arrows.push({ arrow: a, ...route, ...arrowParts(route.points, demo ? DEMO.head : 1), label });
   }
-  return { diagram, geo, arrows };
+  return { diagram, geo, arrows, demo };
 }
 
 // Uses the first label position that does not cover a shape. A label
@@ -59,7 +74,7 @@ export function drawOrder(scene) {
 }
 
 // Splits an arrow into the line to stroke and the arrowhead polygon.
-function arrowParts(points) {
+function arrowParts(points, scale = 1) {
   const n = points.length;
   const tip = points[n - 1];
   const prev = points[n - 2];
@@ -67,9 +82,12 @@ function arrowParts(points) {
   const ux = (tip.x - prev.x) / len;
   const uy = (tip.y - prev.y) / len;
   const at = (back, side) => [tip.x - ux * back - uy * side, tip.y - uy * back + ux * side];
-  const head = [at(0, 0), at(HEAD_LEN, HEAD_HALF), at(HEAD_LEN - HEAD_INSET, 0), at(HEAD_LEN, -HEAD_HALF)];
+  const L = HEAD_LEN * scale;
+  const W = HEAD_HALF * scale;
+  const I = HEAD_INSET * scale;
+  const head = [at(0, 0), at(L, W), at(L - I, 0), at(L, -W)];
   // Stop the line inside the head so it does not poke out of the tip.
-  const stop = Math.min(HEAD_LEN - HEAD_INSET, len);
+  const stop = Math.min(L - I, len);
   const line = points.slice(0, n - 1).map((p) => [p.x, p.y]);
   line.push([tip.x - ux * stop, tip.y - uy * stop]);
   return { line, head };
@@ -142,6 +160,8 @@ export const TABLE_LINE = 0.75;
 // Draws the scene into `parent` (an SVG <g> or <svg>). In the editor,
 // shapes and arrows carry data-* attributes for hit testing.
 export function drawScene(parent, scene, { interactive = false } = {}) {
+  const demo = !!scene.demo;
+  const bold = demo ? { 'font-weight': 'bold' } : {};
   // Loop bodies go underneath the arrows, so arrows inside stay clickable.
   const containerLayer = el('g', { class: 'containers' }, parent);
   const arrowLayer = el('g', { class: 'arrows' }, parent);
@@ -155,9 +175,9 @@ export function drawScene(parent, scene, { interactive = false } = {}) {
     const common = {
       // In the editor a loop body's inside is clickable, so it can be
       // selected and dragged; exports leave it unfilled.
-      fill: style.fill ?? (interactive ? 'transparent' : 'none'),
+      fill: (demo && DEMO.fills[style.fill]) || (style.fill ?? (interactive ? 'transparent' : 'none')),
       stroke: '#000',
-      'stroke-width': fmt(style.strokeWidth),
+      'stroke-width': fmt(demo ? DEMO.stroke : style.strokeWidth),
       'stroke-dasharray': style.dashed ? DASH.join(' ') : null,
       'stroke-linejoin': 'miter',
     };
@@ -168,10 +188,10 @@ export function drawScene(parent, scene, { interactive = false } = {}) {
       el('polygon', { points: pointsAttr(o.points), ...common }, grp);
     }
     for (const line of g.lines) {
-      el('polyline', { points: pointsAttr(line), fill: 'none', stroke: '#000', 'stroke-width': fmt(style.strokeWidth) }, grp);
+      el('polyline', { points: pointsAttr(line), fill: 'none', stroke: '#000', 'stroke-width': fmt(demo ? DEMO.stroke : style.strokeWidth) }, grp);
     }
     for (const line of g.text) {
-      if (line.text) drawText(grp, line.text, line.x, line.y, line.anchor, interactive ? { 'pointer-events': 'none' } : {});
+      if (line.text) drawText(grp, line.text, line.x, line.y, line.anchor, interactive ? { 'pointer-events': 'none', ...bold } : bold);
     }
   }
 
@@ -187,13 +207,13 @@ export function drawScene(parent, scene, { interactive = false } = {}) {
       points: pointsAttr(a.line),
       fill: 'none',
       stroke: '#000',
-      'stroke-width': fmt(ARROW_WIDTH),
+      'stroke-width': fmt(demo ? DEMO.arrow : ARROW_WIDTH),
       'stroke-linejoin': 'miter',
       class: 'line',
     }, grp);
     el('polygon', { points: pointsAttr(a.head), fill: '#000', stroke: 'none', class: 'head' }, grp);
     if (a.label) {
-      drawText(grp, a.label.text, a.label.x, a.label.y, a.label.anchor, interactive ? { class: 'label' } : {});
+      drawText(grp, a.label.text, a.label.x, a.label.y, a.label.anchor, interactive ? { class: 'label', ...bold } : bold);
     }
   }
 }

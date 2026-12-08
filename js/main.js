@@ -33,6 +33,7 @@ const state = {
   editing: null,        // { kind, id, original } while typing
   guides: [],
   snapGrid: false,      // "Snap to grid" button
+  demo: false,          // "Demo mode" button: projector display
   view: { x: 0, y: 0, zoom: 1.5 },
   dirty: false,
   fileBase: 'diagram',
@@ -93,7 +94,9 @@ function fitView() {
     const pad = 1 * CM;
     const bw = b.right - b.left + 2 * pad;
     const bh = b.bottom - b.top + 2 * pad;
-    const zoom = Math.min(MAX_ZOOM, 2, Math.max(MIN_ZOOM, Math.min(w / bw, h / bh)));
+    // In demo mode the diagram fills the screen, however big that makes it.
+    const most = state.demo ? MAX_ZOOM : 2;
+    const zoom = Math.min(most, Math.max(MIN_ZOOM, Math.min(w / bw, h / bh)));
     state.view = {
       zoom,
       x: (b.left + b.right) / 2 - w / 2 / zoom,
@@ -121,7 +124,7 @@ function ensureVisible(box) {
 // ---------------------------------------------------------------- render
 
 function render() {
-  state.scene = buildScene(state.diagram);
+  state.scene = buildScene(state.diagram, { demo: state.demo });
   content.replaceChildren();
   drawScene(content, state.scene, { interactive: true });
   if (state.editing) {
@@ -1233,6 +1236,20 @@ $('btn-zoom-in').addEventListener('click', () => zoomCentre(1.25));
 $('btn-zoom-out').addEventListener('click', () => zoomCentre(0.8));
 $('btn-fit').addEventListener('click', fitView);
 $('btn-grid').addEventListener('click', () => setSnapGrid(!state.snapGrid));
+$('btn-demo').addEventListener('click', () => setDemo(!state.demo));
+
+// Demo mode: big, high-contrast drawing and large text for a projector.
+// Exports are not changed. The setting is remembered in this browser.
+function setDemo(on) {
+  state.demo = on;
+  document.body.classList.toggle('demo', on);
+  $('btn-demo').setAttribute('aria-pressed', String(on));
+  $('btn-demo').classList.toggle('on', on);
+  try { localStorage.setItem('fde.demo', on ? '1' : '0'); } catch { /* private mode */ }
+  render();
+  if (!testPanel.hidden) testRows.querySelectorAll('textarea').forEach(grow);
+  fitView();
+}
 
 // The setting is remembered in this browser.
 function setSnapGrid(on) {
@@ -1476,6 +1493,12 @@ function restoreDraft() {
 
 buildPalette();
 try { setSnapGrid(localStorage.getItem('fde.snapGrid') === '1'); } catch { /* private mode */ }
+try {
+  state.demo = localStorage.getItem('fde.demo') === '1';
+  document.body.classList.toggle('demo', state.demo);
+  $('btn-demo').setAttribute('aria-pressed', String(state.demo));
+  $('btn-demo').classList.toggle('on', state.demo);
+} catch { /* private mode */ }
 const restored = restoreDraft();
 initTestPanel();
 history.reset(M.toJSON(state.diagram));

@@ -443,7 +443,28 @@ main {
 
 /* Help */
 
-.tests-button { margin-left: auto; }
+.demo-button { margin-left: auto; }
+
+/* Demo mode: large text for a projector. The diagram itself is drawn
+   bigger and bolder by the editor (see render.js). */
+
+body.demo button { font-size: 16px; padding: 5px 10px; }
+body.demo .toolbar h1 { display: none; }   /* room for the bigger buttons */
+body.demo .toolbar { gap: 6px 12px; }
+body.demo .zoom #zoom-level { font-size: 16px; }
+body.demo .panel-title { font-size: 15px; }
+body.demo .sidebar { width: 215px; gap: 10px; }
+body.demo .palette-item { padding: 3px 6px; }
+body.demo .palette-item span { font-size: 16px; }
+body.demo .edit-panel button { padding: 4px 10px; }
+body.demo .edit-empty { font-size: 16px; }
+body.demo .status { font-size: 17px; padding: 6px 14px; color: var(--text); }
+body.demo .hint-key kbd { font-size: 16px; }
+body.demo .canvas-wrap { background-image: none; }
+body.demo .test-table th { font-size: 17px; }
+body.demo .test-cell { font-size: 20px; }
+body.demo .toast { font-size: 18px; }
+body.demo #text-editor { font-weight: bold; }
 
 dialog.help {
   width: min(92vw, 640px);

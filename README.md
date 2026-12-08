@@ -45,6 +45,9 @@ boundary and a green function block.
   Ctrl+D copies it (Ctrl+C / Ctrl+V also work; a loop body is copied with
   its contents); Ctrl+S saves, Ctrl+O opens; + and − zoom. The Help
   window lists them all.
+- **Demo mode**: for a projector. The diagram fills the screen with
+  thicker lines, stronger colours and bold text, and the buttons, hint
+  bar and test plan use larger text. Exports are not changed.
 - **Undo / Redo**: the buttons at the top of the Edit section, or
   Ctrl+Z and Ctrl+Y (⌘Z and ⌘⇧Z on a Mac).
 - **Zoom and move around**: pinch or Ctrl + scroll to zoom. Scroll or
