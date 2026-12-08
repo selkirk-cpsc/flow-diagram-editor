@@ -29,6 +29,8 @@ export function layoutShapes(diagram) {
 }
 
 // Routes every arrow. Returns Map(arrowId -> { points, fromSide, toSide }).
+// Arrows the student has bent by hand (arrow.bends) keep their path; the
+// others are routed around them.
 export function routeAll(diagram, geo = layoutShapes(diagram)) {
   const routes = new Map();
   // Ports used so far: key "shapeId:side" -> list of "in" | "out".
@@ -48,12 +50,23 @@ export function routeAll(diagram, geo = layoutShapes(diagram)) {
   const boxes = [...geo.values()].map((g) => ({ id: g.shape.id, container: isContainer(g.shape), ...g.box }));
   const segments = [];   // segments of arrows routed so far
 
+  for (const a of diagram.arrows) {
+    if (!hasBends(a)) continue;
+    const from = geo.get(a.from);
+    const to = geo.get(a.to);
+    if (!from || !to) continue;
+    const points = manualPath(from.ports[a.fromSide], a.fromSide, to.ports[a.toSide], a.toSide, a.bends);
+    routes.set(a.id, { points, fromSide: a.fromSide, toSide: a.toSide, manual: true });
+    for (let i = 1; i < points.length; i++) segments.push([points[i - 1], points[i], a.to]);
+  }
+
   // Route the main downward / sideways flow first, and arrows that go
   // back up (loop-backs) last, so loop-backs fit around the main flow.
   const goesUp = (a) => geo.get(a.to)?.box.bottom < geo.get(a.from)?.box.top;
   const order = [...diagram.arrows.filter((a) => !goesUp(a)), ...diagram.arrows.filter(goesUp)];
 
   for (const a of order) {
+    if (routes.has(a.id)) continue;
     const from = geo.get(a.from);
     const to = geo.get(a.to);
     if (!from || !to) continue;
@@ -70,6 +83,87 @@ export function routeAll(diagram, geo = layoutShapes(diagram)) {
     if (!a.toSide) use(a.to, best.toSide, 'in');
   }
   return routes;
+}
+
+export function hasBends(arrow) {
+  return Array.isArray(arrow.bends) && arrow.bends.length > 0 && !!arrow.fromSide && !!arrow.toSide;
+}
+
+// ---------------------------------------------------------------- bent by hand
+//
+// A hand-bent arrow stores the points it must pass through (its bends).
+// The path runs out of the start port, through each bend in order, and
+// into the end port, adding a corner wherever two points do not line up,
+// so it always keeps right angles, even after a shape moves.
+
+const stubOf = (port, side) => ({ x: port.x + DIR[side][0] * STUB, y: port.y + DIR[side][1] * STUB });
+const same = (a, b) => Math.abs(a - b) < 0.5;
+
+export function manualPath(p1, fromSide, p2, toSide, bends) {
+  const fixed = [p1, stubOf(p1, fromSide), ...bends, stubOf(p2, toSide), p2];
+  const pts = [fixed[0]];
+  let vertical = DIR[fromSide][0] === 0;   // direction of the last segment
+  for (let i = 1; i < fixed.length; i++) {
+    const a = pts[pts.length - 1];
+    const b = fixed[i];
+    if (!same(a.x, b.x) && !same(a.y, b.y)) {
+      // Turn the corner: after a vertical line go across first, and
+      // after a horizontal line go up or down first.
+      // Either way the last line ends up going the same way as before.
+      pts.push(vertical ? { x: b.x, y: a.y } : { x: a.x, y: b.y });
+    } else if (!same(a.x, b.x) || !same(a.y, b.y)) {
+      vertical = same(a.x, b.x);
+    }
+    pts.push(b);
+  }
+  return tidy(pts);
+}
+
+// Removes repeated points and points in the middle of a straight line.
+function tidy(points) {
+  const out = [];
+  for (const p of points) {
+    const last = out[out.length - 1];
+    if (last && same(last.x, p.x) && same(last.y, p.y)) continue;
+    if (out.length >= 2) {
+      const o = out[out.length - 2];
+      if ((same(o.x, last.x) && same(last.x, p.x)) || (same(o.y, last.y) && same(last.y, p.y))) {
+        out[out.length - 1] = p;
+        continue;
+      }
+    }
+    out.push({ x: p.x, y: p.y });
+  }
+  if (out.length === 1) out.push({ ...out[0] });
+  return out;
+}
+
+// New bends after dragging corner k of a drawn path (0 < k < last) to p.
+// The lines on each side of the corner move with it, so they stay
+// straight.
+export function dragBend(points, k, p) {
+  const pts = points.map((q) => ({ ...q }));
+  for (const j of [k - 1, k + 1]) {
+    if (j <= 0 || j >= pts.length - 1) continue;    // ends stay on their port
+    if (same(pts[j].x, pts[k].x)) pts[j].x = p.x;
+    else pts[j].y = p.y;
+  }
+  pts[k] = { x: p.x, y: p.y };
+  return pts.slice(1, -1);
+}
+
+// New bends after dragging line k of a drawn path (from point k to k+1)
+// sideways by (dx, dy). A line that starts or ends at a shape keeps a
+// short stub on the shape and gets a step to its new place.
+export function dragSegment(points, fromSide, toSide, k, dx, dy) {
+  const n = points.length;
+  const vertical = same(points[k].x, points[k + 1].x);
+  const move = (q) => (vertical ? { x: q.x + dx, y: q.y } : { x: q.x, y: q.y + dy });
+  const bends = [];
+  if (k === 0) bends.push(move(stubOf(points[0], fromSide)));
+  for (let i = 1; i < n - 1; i++) bends.push(i === k || i === k + 1 ? move(points[i]) : { ...points[i] });
+  if (k + 1 === n - 1) bends.push(move(stubOf(points[n - 1], toSide)));
+  return bends;
 }
 
 function routeOne(from, to, fromSide, toSide, boxes, segments, clash) {

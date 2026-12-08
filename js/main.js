@@ -5,6 +5,7 @@ import {
 } from './shapes.js';
 import * as M from './model.js';
 import { buildScene, drawOrder, drawScene, el, labelBox, sceneBounds } from './render.js';
+import { dragBend, dragSegment } from './routing.js';
 import { exportPDF, exportPNG, exportSVG, readDiagramFile } from './export.js';
 
 const PALETTE = ['startstop', 'process', 'io', 'decision', 'loopbody', 'function'];
@@ -162,6 +163,7 @@ function renderOverlay() {
       el('polyline', {
         class: 'sel-arrow', points: a.points.map((p) => `${p.x},${p.y}`).join(' '), 'stroke-width': 8 / z,
       }, overlay);
+      bendHandles(a.points, z);
     }
   }
 
@@ -178,7 +180,7 @@ function renderOverlay() {
   // the shape under the pointer and the selected shape.
   let portShapes;
   if (drag?.kind === 'connect') portShapes = state.diagram.shapes.map((s) => s.id);
-  else if ((drag?.kind === 'move' || drag?.kind === 'resize') && drag.moved) portShapes = [];
+  else if ((drag?.kind === 'move' || drag?.kind === 'resize' || drag?.kind === 'bend') && drag.moved) portShapes = [];
   else portShapes = [...new Set([state.hover, sel?.kind === 'shape' ? sel.id : null].filter(Boolean))];
 
   if (drag?.kind === 'connect' && drag.target && !drag.target.side) {
@@ -224,6 +226,49 @@ function renderOverlay() {
   }
 }
 
+// Handles on the selected arrow: a square in the middle of each line
+// (drag it sideways to move the line) and a circle on each corner (drag
+// it anywhere to move the corner).
+function bendHandles(pts, z) {
+  for (let k = 0; k + 1 < pts.length; k++) {
+    const p = pts[k];
+    const q = pts[k + 1];
+    if (Math.abs(q.x - p.x) + Math.abs(q.y - p.y) < 30 / z) continue;   // too short to grab
+    const size = 9 / z;
+    const vertical = Math.abs(p.x - q.x) < 0.5;
+    el('rect', {
+      class: 'seg-handle ' + (vertical ? 'seg-v' : 'seg-h'), 'data-seg': k,
+      x: (p.x + q.x) / 2 - size / 2, y: (p.y + q.y) / 2 - size / 2,
+      width: size, height: size, 'stroke-width': 1.5 / z,
+    }, overlay);
+  }
+  for (let k = 1; k < pts.length - 1; k++) {
+    el('circle', {
+      class: 'bend-handle', 'data-bend': k, cx: pts[k].x, cy: pts[k].y, r: 5.5 / z, 'stroke-width': 1.5 / z,
+    }, overlay);
+  }
+}
+
+// Snaps a dragged corner or line so it lines up with the arrow's other
+// corners, its ends, or a shape's centre.
+function snapBend(p, points, skip) {
+  const tol = SNAP / state.view.zoom;
+  let bestX = null;
+  let bestY = null;
+  const targets = [
+    ...points.filter((_, i) => !skip.includes(i)),
+    ...state.diagram.shapes.map((s) => ({ x: s.x, y: s.y })),
+  ];
+  for (const t of targets) {
+    if (Math.abs(t.x - p.x) <= tol && (bestX === null || Math.abs(t.x - p.x) < Math.abs(bestX - p.x))) bestX = t.x;
+    if (Math.abs(t.y - p.y) <= tol && (bestY === null || Math.abs(t.y - p.y) < Math.abs(bestY - p.y))) bestY = t.y;
+  }
+  const guides = [];
+  if (bestX !== null) guides.push({ axis: 'x', at: bestX });
+  if (bestY !== null) guides.push({ axis: 'y', at: bestY });
+  return { x: bestX ?? p.x, y: bestY ?? p.y, guides };
+}
+
 function updateToolbar() {
   const sel = state.selected;
   const shape = sel?.kind === 'shape' ? M.findShape(state.diagram, sel.id) : null;
@@ -238,7 +283,7 @@ function updateToolbar() {
   $('btn-auto').hidden = !arrow;
   $('btn-fit-size').hidden = !shape;
   $('btn-fit-size').disabled = !(shape && shape.w);
-  $('btn-auto').disabled = !(arrow && (arrow.fromSide || arrow.toSide));
+  $('btn-auto').disabled = !(arrow && (arrow.fromSide || arrow.toSide || arrow.bends));
 
   let hint;
   if (state.editing) {
@@ -246,9 +291,9 @@ function updateToolbar() {
       ? 'Type the text. Press Enter when done. Press Shift+Enter for a new line. Press Esc to undo your typing.'
       : 'Type the label. Press Enter when done. Press Esc to undo your typing.';
   } else if (fromDecision) {
-    hint = 'Double-click the arrow (or click Swap True / False) to swap the labels. Press Delete to remove it.';
+    hint = 'Double-click the arrow (or click Swap True / False) to swap the labels. Drag a square or a circle to move the arrow\'s lines.';
   } else if (arrow) {
-    hint = 'Double-click the arrow to add a label. Press Delete to remove it.';
+    hint = 'Double-click the arrow to add a label. Drag a square or a circle to move the arrow\'s lines. Press Delete to remove it.';
   } else if (shape && isContainer(shape)) {
     hint = 'Drag a corner to resize the loop body. Put shapes inside it: they move with it. Double-click to add a label.';
   } else if (shape) {
@@ -397,6 +442,7 @@ function autoRouteSelected() {
   if (!arrow) return;
   arrow.fromSide = null;
   arrow.toSide = null;
+  delete arrow.bends;
   changed();
 }
 
@@ -554,6 +600,21 @@ svg.addEventListener('pointerdown', (e) => {
   if (e.button !== 0 && e.button !== 1) return;
   commitEdit();
   const p = toWorld(e.clientX, e.clientY);
+  const bendEl = e.target.closest('[data-bend], [data-seg]');
+  if (bendEl && e.button === 0 && state.selected?.kind === 'arrow') {
+    // Move a corner or a line of the selected arrow. The new path is
+    // worked out from the path at the start of the drag each time.
+    const a = sceneArrow(state.selected.id);
+    state.drag = {
+      kind: 'bend', id: a.arrow.id, start: p, moved: false,
+      points: a.points.map((q) => ({ ...q })), fromSide: a.fromSide, toSide: a.toSide,
+      bend: 'bend' in bendEl.dataset ? Number(bendEl.dataset.bend) : null,
+      seg: 'seg' in bendEl.dataset ? Number(bendEl.dataset.seg) : null,
+    };
+    svg.setPointerCapture(e.pointerId);
+    e.preventDefault();
+    return;
+  }
   const handle = e.target.closest('[data-handle]');
   if (handle && e.button === 0 && state.selected?.kind === 'shape') {
     // Resize from a corner; the opposite corner stays where it is.
@@ -597,10 +658,14 @@ svg.addEventListener('pointerdown', (e) => {
     state.selected = { kind: 'shape', id: s.id };
     // A loop body carries the shapes inside it.
     const carried = isContainer(s) ? contents(s).map((c) => ({ shape: c, x: c.x, y: c.y })) : [];
+    const exclude = new Set([s.id, ...carried.map((c) => c.shape.id)]);
+    // Hand-bent arrows between shapes that all move keep their shape.
+    const bent = state.diagram.arrows
+      .filter((a) => a.bends && exclude.has(a.from) && exclude.has(a.to))
+      .map((a) => ({ arrow: a, bends: a.bends.map((q) => ({ ...q })) }));
     state.drag = {
       kind: 'move', id: s.id, x0: s.x, y0: s.y, dx: s.x - p.x, dy: s.y - p.y,
-      sx: e.clientX, sy: e.clientY, moved: false, carried,
-      exclude: new Set([s.id, ...carried.map((c) => c.shape.id)]),
+      sx: e.clientX, sy: e.clientY, moved: false, carried, bent, exclude,
     };
     render();
   } else {
@@ -639,7 +704,33 @@ svg.addEventListener('pointermove', (e) => {
       c.shape.x = c.x + s.x - drag.x0;
       c.shape.y = c.y + s.y - drag.y0;
     }
+    for (const b of drag.bent) {
+      b.arrow.bends = b.bends.map((q) => ({ x: q.x + s.x - drag.x0, y: q.y + s.y - drag.y0 }));
+    }
     state.guides = snapped.guides;
+    render();
+  } else if (drag.kind === 'bend') {
+    if (!drag.moved && Math.hypot(p.x - drag.start.x, p.y - drag.start.y) * state.view.zoom < 3) return;
+    drag.moved = true;
+    const arrow = M.findArrow(state.diagram, drag.id);
+    const pts = drag.points;
+    let bends;
+    if (drag.bend !== null) {
+      const k = drag.bend;
+      const snapped = snapBend(p, pts, [k - 1, k, k + 1]);
+      state.guides = snapped.guides;
+      bends = dragBend(pts, k, snapped);
+    } else {
+      const k = drag.seg;
+      const mid = { x: (pts[k].x + pts[k + 1].x) / 2, y: (pts[k].y + pts[k + 1].y) / 2 };
+      const snapped = snapBend({ x: mid.x + p.x - drag.start.x, y: mid.y + p.y - drag.start.y }, pts, [k, k + 1]);
+      const vertical = Math.abs(pts[k].x - pts[k + 1].x) < 0.5;
+      state.guides = snapped.guides.filter((g) => g.axis === (vertical ? 'x' : 'y'));
+      bends = dragSegment(pts, drag.fromSide, drag.toSide, k, snapped.x - mid.x, snapped.y - mid.y);
+    }
+    arrow.fromSide = drag.fromSide;
+    arrow.toSide = drag.toSide;
+    arrow.bends = bends;
     render();
   } else if (drag.kind === 'resize') {
     drag.moved = true;
@@ -665,7 +756,7 @@ function endPointer(e) {
   state.drag = null;
   state.guides = [];
   svg.classList.remove('panning');
-  if ((drag.kind === 'move' || drag.kind === 'resize') && drag.moved) {
+  if ((drag.kind === 'move' || drag.kind === 'resize' || drag.kind === 'bend') && drag.moved) {
     state.dirty = true;
   } else if (drag.kind === 'connect') {
     if (!drag.moved) {

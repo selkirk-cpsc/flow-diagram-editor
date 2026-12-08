@@ -157,9 +157,15 @@ main {
 #overlay .handle { pointer-events: all; }
 #overlay .handle-nw, #overlay .handle-se { cursor: nwse-resize; }
 #overlay .handle-ne, #overlay .handle-sw { cursor: nesw-resize; }
+#overlay .bend-handle { pointer-events: all; cursor: move; }
+#overlay .seg-handle { pointer-events: all; }
+#overlay .seg-v { cursor: ew-resize; }
+#overlay .seg-h { cursor: ns-resize; }
 #canvas .shape.container { cursor: move; }
 
-.handle {
+.handle,
+.seg-handle,
+.bend-handle {
   fill: #fff;
   stroke: var(--accent);
 }

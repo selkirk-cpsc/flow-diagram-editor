@@ -6,12 +6,15 @@
 //   "shapes": [{ "id": "s1", "type": "process", "x": 0, "y": 0, "text": "x = 0",
 //                "w": 150, "h": 40 }],
 //   "arrows": [{ "id": "a1", "from": "s1", "to": "s2",
-//                "fromSide": null, "toSide": null, "label": "" }]
+//                "fromSide": null, "toSide": null, "label": "",
+//                "bends": [{ "x": 0, "y": 60 }] }]
 // }
 //
 // Shape x/y are the shape's centre in px (96 dpi). w/h are optional: the
 // size the shape was resized to (it still grows to fit its text). fromSide/toSide are
-// "n" | "s" | "e" | "w", or null to let the router choose.
+// "n" | "s" | "e" | "w", or null to let the router choose. bends is
+// optional: the points an arrow bent by hand passes through (both sides
+// are then set).
 
 import { SHAPE_TYPES, SIDES } from './shapes.js';
 
@@ -99,9 +102,10 @@ export function toJSON(diagram) {
       version: VERSION,
       shapes: diagram.shapes.map(({ id, type, x, y, text, w, h }) => (
         w || h ? { id, type, x, y, text, w, h } : { id, type, x, y, text })),
-      arrows: diagram.arrows.map(({ id, from, to, fromSide, toSide, label }) => ({
-        id, from, to, fromSide, toSide, label,
-      })),
+      arrows: diagram.arrows.map(({ id, from, to, fromSide, toSide, label, bends }) => (
+        bends?.length
+          ? { id, from, to, fromSide, toSide, label, bends: bends.map(({ x, y }) => ({ x, y })) }
+          : { id, from, to, fromSide, toSide, label })),
     },
     null,
     2,
@@ -149,14 +153,19 @@ export function fromJSON(text) {
     if (!a || typeof a.id !== 'string' || ids.has(a.id)) continue;
     if (!findShape(diagram, a.from) || !findShape(diagram, a.to) || a.from === a.to) continue;
     ids.add(a.id);
-    diagram.arrows.push({
+    const arrow = {
       id: a.id,
       from: a.from,
       to: a.to,
       fromSide: SIDES.includes(a.fromSide) ? a.fromSide : null,
       toSide: SIDES.includes(a.toSide) ? a.toSide : null,
       label: typeof a.label === 'string' ? a.label : '',
-    });
+    };
+    const bends = Array.isArray(a.bends)
+      ? a.bends.filter((p) => Number.isFinite(p?.x) && Number.isFinite(p?.y)).map(({ x, y }) => ({ x, y }))
+      : [];
+    if (bends.length && arrow.fromSide && arrow.toSide) arrow.bends = bends;
+    diagram.arrows.push(arrow);
   }
   return diagram;
 }

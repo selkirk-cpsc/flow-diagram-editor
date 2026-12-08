@@ -20,6 +20,9 @@ boundary and a green function block.
   labelled True, the second False. Double-click a decision arrow to swap
   them.
 - **Label an arrow** (e.g. "loop back"): double-click it.
+- **Move an arrow's path**: click the arrow, then drag a circle (a
+  corner) or a square (the middle of a line). The arrow keeps its right
+  angles. Click **Auto route** to let the editor choose the path again.
 - **Move**: drag a shape. It snaps into line with nearby shapes.
 - **Resize**: select a shape and drag a corner. **Reset size** undoes it.
 - **Loop body**: a dashed boundary. Select it and click a shape in the

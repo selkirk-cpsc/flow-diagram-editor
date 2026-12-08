@@ -5,6 +5,7 @@
 import { CM, SHAPE_TYPES, geometry, naturalSize } from '../js/shapes.js';
 import * as M from '../js/model.js';
 import { buildScene, labelBox } from '../js/render.js';
+import { dragBend, dragSegment } from '../js/routing.js';
 import { exportPDF, exportPNG, exportSVG, readDiagramFile } from '../js/export.js';
 import { extractJSONFromPDF, pdfString } from '../js/pdf.js';
 import { extractJSONFromPNG } from '../js/png.js';
@@ -260,6 +261,76 @@ await test('JSON save and load keeps the diagram', () => {
   const d = whileLoop();
   const back = M.fromJSON(M.toJSON(d));
   assert(M.toJSON(back) === M.toJSON(d));
+});
+
+// Right angles only, starting and ending on the arrow's ports.
+function checkRightAngles(a, scene) {
+  const pts = a.points;
+  for (let i = 1; i < pts.length; i++) {
+    assert(near(pts[i].x, pts[i - 1].x, 0.01) || near(pts[i].y, pts[i - 1].y, 0.01), `diagonal segment in ${a.arrow.id}`);
+  }
+  const p0 = scene.geo.get(a.arrow.from).ports[a.fromSide];
+  const pn = scene.geo.get(a.arrow.to).ports[a.toSide];
+  assert(near(pts[0].x, p0.x) && near(pts[0].y, p0.y), 'starts off its port');
+  assert(near(pts.at(-1).x, pn.x) && near(pts.at(-1).y, pn.y), 'ends off its port');
+}
+
+await test('dragging the middle of a straight arrow sideways bends it', () => {
+  const d = M.emptyDiagram();
+  const a = M.addShape(d, 'process', 0, 0, 'a = 1');
+  const b = M.addShape(d, 'process', 0, 3 * CM, 'b = 2');
+  const arrow = M.addArrow(d, a.id, b.id);
+  let r = buildScene(d).arrows[0];
+  arrow.fromSide = r.fromSide;
+  arrow.toSide = r.toSide;
+  arrow.bends = dragSegment(r.points, r.fromSide, r.toSide, 0, 50, 0);
+  const scene = buildScene(d);
+  r = scene.arrows[0];
+  checkRightAngles(r, scene);
+  assert(r.points.some((p) => near(p.x, 50)), 'line moved to x = 50');
+  assert(r.points.length === 6, `got ${r.points.length} points`);
+});
+
+await test('dragging a corner moves the lines on each side of it', () => {
+  const d = whileLoop();
+  let scene = buildScene(d);
+  const r = scene.arrows.find((a) => a.arrow.label === 'loop back');
+  const arrow = r.arrow;
+  const k = 2;
+  const to = { x: r.points[k].x - 40, y: r.points[k].y + 10 };
+  arrow.fromSide = r.fromSide;
+  arrow.toSide = r.toSide;
+  arrow.bends = dragBend(r.points, k, to);
+  scene = buildScene(d);
+  const moved = scene.arrows.find((a) => a.arrow.id === arrow.id);
+  checkRightAngles(moved, scene);
+  assert(moved.points.some((p) => near(p.x, to.x) && near(p.y, to.y)), 'passes through the dragged corner');
+});
+
+await test('a bent arrow keeps right angles when a shape moves', () => {
+  const d = whileLoop();
+  let scene = buildScene(d);
+  const r = scene.arrows.find((a) => a.arrow.label === 'loop back');
+  Object.assign(r.arrow, { fromSide: r.fromSide, toSide: r.toSide, bends: dragBend(r.points, 1, { x: r.points[1].x - 30, y: r.points[1].y }) });
+  for (const [dx, dy] of [[37, 0], [0, -23], [-80, 55]]) {
+    const cond = d.shapes.find((s) => s.type === 'decision');
+    cond.x += dx;
+    cond.y += dy;
+    scene = buildScene(d);
+    checkRightAngles(scene.arrows.find((a) => a.arrow.id === r.arrow.id), scene);
+  }
+});
+
+await test('JSON keeps hand-bent arrows; bends without sides are dropped', () => {
+  const d = whileLoop();
+  const r = buildScene(d).arrows[0];
+  Object.assign(r.arrow, { fromSide: r.fromSide, toSide: r.toSide, bends: [{ x: 40, y: 20 }] });
+  assert(M.toJSON(M.fromJSON(M.toJSON(d))) === M.toJSON(d), 'round trip');
+  assert(M.fromJSON(M.toJSON(d)).arrows[0].bends[0].x === 40);
+  const raw = JSON.parse(M.toJSON(d));
+  raw.arrows[0].fromSide = null;
+  assert(!M.fromJSON(JSON.stringify(raw)).arrows[0].bends, 'bends need both sides');
+  assert(!('bends' in JSON.parse(M.toJSON(whileLoop())).arrows[0]), 'no bends key on normal arrows');
 });
 
 await test('loading rejects files that are not diagrams', () => {
