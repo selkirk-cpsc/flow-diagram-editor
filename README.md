@@ -4,6 +4,8 @@ A browser-based editor for drawing flow diagrams in CPSC 100
 (Introduction to Programming in C). Students open the link and start
 drawing. They do not need to install anything, log in or make an account.
 
+**Open the editor:** <https://selkirk-cpsc.github.io/flow-diagram-editor/>
+
 Shapes and styles match the course's TikZ diagrams: start/stop ovals,
 process boxes, input/output parallelograms, decision diamonds, and
 stealth arrows. All text is monospace. There are also a dashed loop body
@@ -50,7 +52,7 @@ boundary and a green function block.
 
 There is no build step. In the repository settings, under **Pages**, set
 the source to "Deploy from a branch", choose `main` and `/ (root)`. The
-editor is then at `https://<user>.github.io/<repo>/`.
+editor is then at <https://selkirk-cpsc.github.io/flow-diagram-editor/>.
 
 To run it locally, serve the folder with any static web server, e.g.:
 
