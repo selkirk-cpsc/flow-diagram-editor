@@ -123,6 +123,22 @@ function drawText(parent, text, x, y, anchor, extra = {}) {
   return t;
 }
 
+// Draws the test plan table (see layoutTestTable) into `parent`.
+export function drawTestTable(parent, table) {
+  const g = el('g', { class: 'test-plan' }, parent);
+  for (const r of table.rects) {
+    el('rect', { x: fmt(r.x), y: fmt(r.y), width: fmt(r.w), height: fmt(r.h), fill: r.fill, stroke: 'none' }, g);
+  }
+  for (const [x1, y1, x2, y2] of table.lines) {
+    el('line', { x1: fmt(x1), y1: fmt(y1), x2: fmt(x2), y2: fmt(y2), stroke: '#000', 'stroke-width': fmt(TABLE_LINE) }, g);
+  }
+  for (const t of table.texts) {
+    drawText(g, t.text, t.x, t.y, 'start', t.bold ? { 'font-weight': 'bold' } : {});
+  }
+}
+
+export const TABLE_LINE = 0.75;
+
 // Draws the scene into `parent` (an SVG <g> or <svg>). In the editor,
 // shapes and arrows carry data-* attributes for hit testing.
 export function drawScene(parent, scene, { interactive = false } = {}) {

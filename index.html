@@ -26,7 +26,9 @@
       <button id="btn-zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
       <button id="btn-fit" title="Show the whole diagram">Fit</button>
     </div>
-    <button id="btn-help" class="help-button" title="How to use the editor (?)">Help</button>
+    <button id="btn-tests" class="tests-button" aria-pressed="false" aria-controls="test-panel"
+            title="Show or hide the test plan">Test plan</button>
+    <button id="btn-help" title="How to use the editor (?)">Help</button>
   </header>
 
   <main>
@@ -55,6 +57,25 @@
       </svg>
       <textarea id="text-editor" spellcheck="false" autocomplete="off" hidden></textarea>
     </div>
+    <aside class="test-panel" id="test-panel" aria-labelledby="test-title" hidden>
+      <div class="test-resizer" id="test-resizer" title="Drag to make the test plan wider or narrower"></div>
+      <div class="test-inner">
+        <h2 class="panel-title" id="test-title">Test plan</h2>
+        <table class="test-table">
+          <thead>
+            <tr>
+              <th scope="col" class="test-num"><span class="visually-hidden">Test</span></th>
+              <th scope="col">Input</th>
+              <th scope="col">Expected output</th>
+              <th scope="col">What this test checks</th>
+              <th scope="col" class="test-del"><span class="visually-hidden">Delete</span></th>
+            </tr>
+          </thead>
+          <tbody id="test-rows"></tbody>
+        </table>
+        <button id="btn-add-test">Add test</button>
+      </div>
+    </aside>
   </main>
 
   <footer class="status" id="hint" aria-live="polite"></footer>
@@ -66,6 +87,10 @@
       <label for="name-input">File name</label>
       <input id="name-input" type="text" autocomplete="off" spellcheck="false">
       <p class="note" id="name-note"></p>
+      <label class="check" id="name-tests-row">
+        <input type="checkbox" id="name-tests" checked>
+        Put the test plan under the diagram
+      </label>
       <div class="buttons">
         <button value="cancel">Cancel</button>
         <button value="ok" class="primary" id="name-ok">Save</button>
@@ -115,6 +140,17 @@
       <ul>
         <li>Click the arrow. Drag a circle to move a corner, or a square to move a line.</li>
         <li><b>Auto route</b> lets the editor choose the path again.</li>
+      </ul>
+
+      <h3>Test plan</h3>
+      <ul>
+        <li>Click <b>Test plan</b> (top right) to open the test plan beside your diagram.</li>
+        <li>Each row is one test. Write the <b>Input</b> (what you type), the <b>Expected output</b>
+          (exactly what the program prints) and <b>What this test checks</b>.</li>
+        <li>Press <kbd>Tab</kbd> to go to the next box. Press <kbd>Enter</kbd> for a new line in a box.</li>
+        <li><b>Add test</b> adds a row. The <b>×</b> at the end of a row deletes it.</li>
+        <li>Drag the left edge of the test plan to make it wider or narrower.</li>
+        <li>Your PDF or PNG export puts the test plan under the diagram. Empty rows are left out.</li>
       </ul>
 
       <h3>Delete and undo</h3>

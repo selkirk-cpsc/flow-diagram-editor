@@ -6,7 +6,7 @@
 // instructor can reopen a submitted PDF in the editor.
 
 import { FONT_SIZE, SHAPE_TYPES, isContainer, textWidth, ARROW_WIDTH } from './shapes.js';
-import { DASH, drawOrder } from './render.js';
+import { DASH, TABLE_LINE, drawOrder } from './render.js';
 
 const PX_TO_PT = 72 / 96;
 export const ATTACHMENT_NAME = 'diagram.json';
@@ -61,11 +61,22 @@ function polyPath(points, close) {
   return ops.join('\n');
 }
 
-function text(str, x, y, anchor) {
+function text(str, x, y, anchor, font = 'F1') {
   const w = textWidth(str);
   const left = anchor === 'middle' ? x - w / 2 : anchor === 'end' ? x - w : x;
   // The page is drawn with y pointing down, so flip text back upright.
-  return `BT /F1 ${n(FONT_SIZE)} Tf 1 0 0 -1 ${n(left)} ${n(y)} Tm ${pdfString(str)} Tj ET`;
+  return `BT /${font} ${n(FONT_SIZE)} Tf 1 0 0 -1 ${n(left)} ${n(y)} Tm ${pdfString(str)} Tj ET`;
+}
+
+// The test plan table under the diagram (Courier, headers in Courier-Bold).
+function tableStream(table) {
+  const ops = [];
+  for (const r of table.rects) ops.push(`${rgb(r.fill)} rg`, `${n(r.x)} ${n(r.y)} ${n(r.w)} ${n(r.h)} re f`);
+  ops.push('0 0 0 RG', `${n(TABLE_LINE)} w [] 0 d`);
+  for (const [x1, y1, x2, y2] of table.lines) ops.push(`${n(x1)} ${n(y1)} m ${n(x2)} ${n(y2)} l S`);
+  ops.push('0 0 0 rg');
+  for (const t of table.texts) ops.push(text(t.text, t.x, t.y, 'start', t.bold ? 'F2' : 'F1'));
+  return ops.join('\n');
 }
 
 // Builds the page's drawing commands, in px units with y pointing down.
@@ -108,7 +119,7 @@ function pdfDate(d) {
 
 // Returns the PDF file as a Uint8Array. `bounds` is the area to show, in
 // px; the page is that size (so the diagram prints at its real size).
-export function buildPDF(scene, bounds, json, { title = 'Flow diagram', date = new Date() } = {}) {
+export function buildPDF(scene, bounds, json, { title = 'Flow diagram', date = new Date(), table = null } = {}) {
   const enc = new TextEncoder();
   const latin1 = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0));
 
@@ -116,18 +127,20 @@ export function buildPDF(scene, bounds, json, { title = 'Flow diagram', date = n
   const H = (bounds.bottom - bounds.top) * PX_TO_PT;
   // Map px (y down) to pt (y up).
   const ctm = `${n(PX_TO_PT)} 0 0 ${n(-PX_TO_PT)} ${n(-bounds.left * PX_TO_PT)} ${n(H + bounds.top * PX_TO_PT)} cm`;
-  const content = latin1(`q\n${ctm}\n${contentStream(scene)}\nQ\n`);
+  const table_ = table ? `\n${tableStream(table)}` : '';
+  const content = latin1(`q\n${ctm}\n${contentStream(scene)}${table_}\nQ\n`);
   const jsonBytes = enc.encode(json);
   const d = pdfDate(date);
 
   const objects = [
     `<< /Type /Catalog /Pages 2 0 R /Names << /EmbeddedFiles << /Names [(${ATTACHMENT_NAME}) 6 0 R] >> >> /AF [6 0 R] >>`,
     '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>`,
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(W)} ${n(H)}] /Resources << /Font << /F1 4 0 R /F2 8 0 R >> >> /Contents 5 0 R >>`,
     '<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>',
     { dict: '', data: content },
     `<< /Type /Filespec /F (${ATTACHMENT_NAME}) /UF (${ATTACHMENT_NAME}) /AFRelationship /Source /Desc (Flow diagram source - open it in the flow diagram editor) /EF << /F 7 0 R /UF 7 0 R >> >>`,
     { dict: `/Type /EmbeddedFile /Subtype /application#2Fjson /Params << /Size ${jsonBytes.length} /ModDate (${d}) >> `, data: jsonBytes },
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>',
     `<< /Title ${pdfString(title)} /Producer (CPSC 100 Flow Diagram Editor) /CreationDate (${d}) >>`,
   ];
 

@@ -7,6 +7,7 @@ import * as M from './model.js';
 import { buildScene, drawOrder, drawScene, el, labelBox, sceneBounds } from './render.js';
 import { dragBend, dragSegment } from './routing.js';
 import { History } from './history.js';
+import { FIELDS, HEADERS, filledTests } from './testplan.js';
 import { exportPDF, exportPNG, exportSVG, readDiagramFile } from './export.js';
 
 const PALETTE = ['startstop', 'process', 'io', 'decision', 'loopbody', 'function'];
@@ -150,6 +151,7 @@ function undoRedo(redo) {
   state.hover = null;
   state.dirty = true;
   render();
+  renderTests();
 }
 
 function sceneArrow(id) {
@@ -912,9 +914,13 @@ function cleanFileName(name, ext) {
 
 // Asks the student for a file name. Resolves to the name, or null if
 // they cancel.
-function askFileName(title, ext, note) {
+// `tests` shows the "put the test plan under the diagram" checkbox
+// (PDF and PNG exports of a diagram with a test plan).
+function askFileName(title, ext, note, { tests = false } = {}) {
   const dialog = $('name-dialog');
   const input = $('name-input');
+  $('name-tests-row').hidden = !tests;
+  $('name-tests').checked = true;
   $('name-title').textContent = title;
   $('name-note').textContent = note;
   $('name-ok').textContent = title.startsWith('Save') ? 'Save' : 'Export';
@@ -971,12 +977,14 @@ async function exportAs(kind) {
   commitEdit();
   if (!needShapes()) return;
   const ext = '.' + kind;
-  const name = await askFileName(`Export ${kind.toUpperCase()}`, ext, REOPEN_NOTE);
+  const tests = kind !== 'svg' && filledTests(state.diagram.tests).length > 0;
+  const name = await askFileName(`Export ${kind.toUpperCase()}`, ext, REOPEN_NOTE, { tests });
   if (!name) return;
+  const testPlan = tests && $('name-tests').checked;
   try {
     let blob;
-    if (kind === 'pdf') blob = exportPDF(state.diagram, state.fileBase);
-    else if (kind === 'png') blob = await exportPNG(state.diagram);
+    if (kind === 'pdf') blob = exportPDF(state.diagram, state.fileBase, { testPlan });
+    else if (kind === 'png') blob = await exportPNG(state.diagram, { testPlan });
     else blob = new Blob([exportSVG(state.diagram).text], { type: 'image/svg+xml' });
     download(blob, name);
     state.dirty = false;
@@ -1003,6 +1011,7 @@ async function openFile(file) {
     state.dirty = false;
     state.fileBase = file.name.replace(/\.[^.]*$/, '') || 'diagram';
     render();
+    renderTests();
     fitView();
   } catch (err) {
     console.error(err);
@@ -1020,6 +1029,7 @@ function newDiagram() {
   state.dirty = false;
   state.fileBase = 'diagram';
   render();
+  renderTests();
   fitView();
 }
 
@@ -1082,6 +1092,8 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && !e.altKey && (key === 'z' || key === 'y')) {
     e.preventDefault();
     undoRedo(key === 'y' || e.shiftKey);
+  } else if (e.target.closest?.('#test-panel')) {
+    // On the test plan's buttons, Delete and Enter are not for the diagram.
   } else if (e.key === 'Delete' || e.key === 'Backspace') {
     if (state.selected) {
       e.preventDefault();
@@ -1101,9 +1113,150 @@ document.addEventListener('keydown', (e) => {
 
 window.addEventListener('resize', applyView);
 
+// ---------------------------------------------------------------- test plan panel
+
+const PLACEHOLDERS = {
+  input: 'what you type',
+  expected: 'the exact lines it prints',
+  checks: 'e.g. the time is under an hour',
+};
+const TEST_W = { min: 300, max: 1000, initial: 480 };
+const testRows = $('test-rows');
+const testPanel = $('test-panel');
+
+// Text boxes grow to fit what is typed.
+function grow(box) {
+  box.style.height = 'auto';
+  box.style.height = `${box.scrollHeight + 2}px`;
+}
+
+// Rebuilds the table from the diagram (on open, new, undo, add, delete;
+// not while typing, so the cursor stays where it is).
+function renderTests() {
+  testRows.replaceChildren();
+  state.diagram.tests.forEach((t, i) => {
+    const tr = document.createElement('tr');
+    const th = document.createElement('th');
+    th.scope = 'row';
+    th.className = 'test-num';
+    th.textContent = `Test ${i + 1}`;
+    tr.append(th);
+    for (const f of FIELDS) {
+      const td = document.createElement('td');
+      const box = document.createElement('textarea');
+      box.className = `test-cell test-${f}`;
+      box.rows = 1;
+      box.spellcheck = f === 'checks';
+      box.placeholder = PLACEHOLDERS[f];
+      box.value = t[f];
+      box.dataset.row = i;
+      box.dataset.field = f;
+      box.setAttribute('aria-label', `Test ${i + 1}, ${HEADERS[f]}`);
+      td.append(box);
+      tr.append(td);
+    }
+    const del = document.createElement('td');
+    del.className = 'test-del';
+    const btn = document.createElement('button');
+    btn.className = 'test-delete';
+    btn.textContent = '×';
+    btn.title = `Delete test ${i + 1}`;
+    btn.setAttribute('aria-label', `Delete test ${i + 1}`);
+    btn.tabIndex = -1;   // Tab goes from box to box
+    btn.dataset.row = i;
+    del.append(btn);
+    tr.append(del);
+    testRows.append(tr);
+  });
+  if (!testPanel.hidden) testRows.querySelectorAll('textarea').forEach(grow);
+}
+
+testRows.addEventListener('input', (e) => {
+  const box = e.target.closest('textarea');
+  if (!box) return;
+  state.diagram.tests[box.dataset.row][box.dataset.field] = box.value;
+  state.dirty = true;
+  grow(box);
+});
+
+// A finished edit of a box (it loses focus) is one undo step.
+testRows.addEventListener('change', (e) => {
+  if (e.target.closest('textarea')) record();
+});
+
+testRows.addEventListener('click', (e) => {
+  const btn = e.target.closest('.test-delete');
+  if (!btn) return;
+  M.removeTest(state.diagram, Number(btn.dataset.row));
+  record();
+  renderTests();
+});
+
+$('btn-add-test').addEventListener('click', () => {
+  M.addTest(state.diagram);
+  record();
+  renderTests();
+  const boxes = testRows.querySelectorAll('textarea');
+  boxes[boxes.length - 3]?.focus();
+});
+
+function setTestPanel(open) {
+  testPanel.hidden = !open;
+  $('btn-tests').setAttribute('aria-pressed', String(open));
+  $('btn-tests').classList.toggle('on', open);
+  try { localStorage.setItem('fde.testPanelOpen', open ? '1' : '0'); } catch { /* private mode */ }
+  if (open) testRows.querySelectorAll('textarea').forEach(grow);
+}
+
+function setTestWidth(w) {
+  const width = Math.round(Math.min(TEST_W.max, window.innerWidth * 0.7, Math.max(TEST_W.min, w)));
+  document.documentElement.style.setProperty('--test-w', `${width}px`);
+  return width;
+}
+
+$('btn-tests').addEventListener('click', () => setTestPanel(testPanel.hidden));
+
+// Drag the panel's left edge to resize it.
+const resizer = $('test-resizer');
+resizer.addEventListener('pointerdown', (e) => {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  resizer.setPointerCapture(e.pointerId);
+  const right = testPanel.getBoundingClientRect().right;
+  const move = (ev) => {
+    setTestWidth(right - ev.clientX);
+    testRows.querySelectorAll('textarea').forEach(grow);
+  };
+  const up = () => {
+    resizer.removeEventListener('pointermove', move);
+    const w = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--test-w'), 10);
+    try { localStorage.setItem('fde.testPanelWidth', String(w)); } catch { /* private mode */ }
+  };
+  resizer.addEventListener('pointermove', move);
+  resizer.addEventListener('pointerup', up, { once: true });
+  resizer.addEventListener('pointercancel', up, { once: true });
+});
+
+// The canvas gets narrower or wider when the panel opens, closes or is
+// resized: keep the drawing's scale.
+new ResizeObserver(() => applyView()).observe(wrap);
+
+function initTestPanel() {
+  let open = false;
+  let width = TEST_W.initial;
+  try {
+    open = localStorage.getItem('fde.testPanelOpen') === '1';
+    width = Number(localStorage.getItem('fde.testPanelWidth')) || TEST_W.initial;
+  } catch { /* private mode */ }
+  setTestWidth(width);
+  renderTests();
+  setTestPanel(open);
+}
+
 // ---------------------------------------------------------------- start
 
 buildPalette();
+initTestPanel();
 history.reset(M.toJSON(state.diagram));
 render();
 fitView();

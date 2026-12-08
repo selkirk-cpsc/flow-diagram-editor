@@ -32,6 +32,11 @@ boundary and a green function block.
   Arrows do not attach to the loop body itself: draw the loop-back arrow
   from the last shape inside it to the decision.
 - **Delete**: select a shape or arrow and press Delete.
+- **Test plan**: click **Test plan** (top right) to open a table beside
+  the diagram: one row per test, with Input, Expected output and What
+  this test checks. Tab moves between boxes; **Add test** adds a row.
+  PDF and PNG exports put the filled-in rows under the diagram (a
+  checkbox in the export window leaves them out).
 - **Undo / Redo**: the buttons at the top of the Edit section, or
   Ctrl+Z and Ctrl+Y (⌘Z and ⌘⇧Z on a Mac).
 - **Zoom and move around**: pinch or Ctrl + scroll to zoom. Scroll or
@@ -70,6 +75,8 @@ The page runs the tests and shows pass/fail for each one.
 | `js/shapes.js` | Shape styles and sizes (follows the TikZ styles) |
 | `js/model.js` | Diagram data and the `.json` file format |
 | `js/routing.js` | Right-angle arrow routing |
+| `js/testplan.js` | Test plan helpers and the table drawn under exports |
+| `js/history.js` | Undo / redo history |
 | `js/render.js` | Draws a diagram as SVG |
 | `js/pdf.js` | PDF writer (no library needed) with the diagram attached |
 | `js/png.js` | Stores the diagram inside PNG files |

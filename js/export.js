@@ -3,7 +3,8 @@
 
 import { CM } from './shapes.js';
 import { fromJSON, toJSON } from './model.js';
-import { SVG_NS, buildScene, drawScene, el, sceneBounds } from './render.js';
+import { SVG_NS, buildScene, drawScene, drawTestTable, el, sceneBounds } from './render.js';
+import { layoutTestTable } from './testplan.js';
 import { buildPDF, extractJSONFromPDF } from './pdf.js';
 import { addPNGMetadata, extractJSONFromPNG } from './png.js';
 
@@ -12,8 +13,15 @@ const PNG_DPI = 300;
 const MAX_PNG_SIDE = 8000;
 const METADATA_ID = 'cpsc100-flow-diagram';
 
-function exportBounds(scene) {
-  const b = sceneBounds(scene) || { left: 0, top: 0, right: 3 * CM, bottom: 2 * CM };
+function exportBounds(scene, table = null) {
+  let b = sceneBounds(scene) || { left: 0, top: 0, right: 3 * CM, bottom: 2 * CM };
+  if (table) {
+    const t = table.box;
+    b = {
+      left: Math.min(b.left, t.left), top: Math.min(b.top, t.top),
+      right: Math.max(b.right, t.right), bottom: Math.max(b.bottom, t.bottom),
+    };
+  }
   return {
     left: b.left - MARGIN,
     top: b.top - MARGIN,
@@ -22,9 +30,22 @@ function exportBounds(scene) {
   };
 }
 
+// The test plan table to put under the diagram in a PDF or PNG, or null
+// if it is turned off or every test is empty.
+export function exportTable(diagram, scene, testPlan) {
+  return testPlan ? layoutTestTable(diagram.tests, sceneBounds(scene)) : null;
+}
+
+// SVG export is the diagram only. PNG export draws the same SVG with the
+// test plan table added.
 export function exportSVG(diagram) {
+  return buildSVG(diagram, false);
+}
+
+function buildSVG(diagram, testPlan) {
   const scene = buildScene(diagram);
-  const b = exportBounds(scene);
+  const table = exportTable(diagram, scene, testPlan);
+  const b = exportBounds(scene, table);
   const w = b.right - b.left;
   const h = b.bottom - b.top;
   const svg = document.createElementNS(SVG_NS, 'svg');
@@ -36,6 +57,7 @@ export function exportSVG(diagram) {
   meta.textContent = toJSON(diagram);
   el('rect', { x: b.left, y: b.top, width: w, height: h, fill: '#fff' }, svg);
   drawScene(svg, scene);
+  if (table) drawTestTable(svg, table);
   return {
     text: '<?xml version="1.0" encoding="UTF-8"?>\n' + new XMLSerializer().serializeToString(svg),
     width: w,
@@ -43,8 +65,8 @@ export function exportSVG(diagram) {
   };
 }
 
-export async function exportPNG(diagram) {
-  const svg = exportSVG(diagram);
+export async function exportPNG(diagram, { testPlan = true } = {}) {
+  const svg = buildSVG(diagram, testPlan);
   let scale = PNG_DPI / 96;
   scale = Math.min(scale, MAX_PNG_SIDE / svg.width, MAX_PNG_SIDE / svg.height);
 
@@ -68,9 +90,10 @@ export async function exportPNG(diagram) {
   }
 }
 
-export function exportPDF(diagram, title) {
+export function exportPDF(diagram, title, { testPlan = true } = {}) {
   const scene = buildScene(diagram);
-  const bytes = buildPDF(scene, exportBounds(scene), toJSON(diagram), { title });
+  const table = exportTable(diagram, scene, testPlan);
+  const bytes = buildPDF(scene, exportBounds(scene, table), toJSON(diagram), { title, table });
   return new Blob([bytes], { type: 'application/pdf' });
 }
 

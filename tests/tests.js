@@ -7,6 +7,7 @@ import * as M from '../js/model.js';
 import { buildScene, labelBox } from '../js/render.js';
 import { dragBend, dragSegment } from '../js/routing.js';
 import { History } from '../js/history.js';
+import { emptyTests, layoutTestTable } from '../js/testplan.js';
 import { exportPDF, exportPNG, exportSVG, readDiagramFile } from '../js/export.js';
 import { extractJSONFromPDF, pdfString } from '../js/pdf.js';
 import { extractJSONFromPNG } from '../js/png.js';
@@ -367,6 +368,100 @@ await test('undo history keeps at most its limit', () => {
   h.reset('a');
   for (const snap of ['b', 'c', 'd']) h.record(snap);
   assert(h.undo() === 'c' && h.undo() === 'b' && h.undo() === null);
+});
+
+// ---------------------------------------------------------------- test plan
+
+const SAMPLE_TESTS = [
+  { input: '150\n1 30', expected: 'Average speed: 100.0 km/h', checks: 'a normal trip' },
+  { input: '0\n0 45', expected: 'Distance: 0 km\nAverage speed: 0.0 km/h', checks: 'no distance (zero)' },
+];
+
+const pdfText = async (blob) => new TextDecoder('latin1').decode(new Uint8Array(await blob.arrayBuffer()));
+
+await test('a new diagram starts with three empty tests', () => {
+  const d = M.emptyDiagram();
+  assert(d.tests.length === 3, `got ${d.tests.length}`);
+  assert(d.tests.every((t) => t.input === '' && t.expected === '' && t.checks === ''));
+});
+
+await test('JSON round trip keeps the tests and their line breaks', () => {
+  const d = whileLoop();
+  d.tests = structuredClone(SAMPLE_TESTS);
+  const json = M.toJSON(d);
+  assert(JSON.parse(json).version === 2, 'format version 2');
+  const back = M.fromJSON(json);
+  assert(back.tests.length === 2);
+  assert(back.tests[0].input === '150\n1 30', 'line break kept');
+  assert(back.tests[1].expected === 'Distance: 0 km\nAverage speed: 0.0 km/h');
+  assert(M.toJSON(back) === json, 'same JSON');
+  const crlf = JSON.parse(json);
+  crlf.tests[0].input = '150\r\n1 30';
+  assert(M.fromJSON(JSON.stringify(crlf)).tests[0].input === '150\n1 30', 'Windows line breaks');
+});
+
+await test('an older file with no tests opens with three empty tests', () => {
+  const old = JSON.parse(M.toJSON(whileLoop()));
+  delete old.tests;
+  old.version = 1;
+  const d = M.fromJSON(JSON.stringify(old));
+  assert(d.shapes.length === whileLoop().shapes.length, 'shapes kept');
+  assert(d.tests.length === 3 && d.tests.every((t) => !t.input && !t.expected && !t.checks));
+});
+
+await test('test table leaves out empty rows and keeps the headers', () => {
+  assert(layoutTestTable(emptyTests(), { left: 0, top: 0, right: 100, bottom: 100 }) === null, 'all empty: no table');
+  const tests = [SAMPLE_TESTS[0], { input: ' ', expected: '', checks: '' }, SAMPLE_TESTS[1]];
+  const t = layoutTestTable(tests, { left: 0, top: 0, right: 300, bottom: 200 });
+  const words = t.texts.map((x) => x.text);
+  for (const h of ['Test plan', 'Input', 'Expected output', 'What this test checks', 'Test 1', 'Test 2']) {
+    assert(words.includes(h), `missing "${h}"`);
+  }
+  assert(!words.includes('Test 3'), 'empty row left out');
+  assert(words.includes('1 30') && words.includes('Average speed: 0.0 km/h'), 'each typed line drawn');
+  assert(t.box.top > 200, 'under the diagram');
+});
+
+await test('PDF export has the test plan table, unless empty or turned off', async () => {
+  const d = whileLoop();
+  d.tests = structuredClone(SAMPLE_TESTS);
+  const withTable = await pdfText(exportPDF(d, 't'));
+  assert(withTable.includes('(Expected output)') && withTable.includes('(Average speed: 100.0 km/h)'), 'table drawn');
+  const off = await pdfText(exportPDF(d, 't', { testPlan: false }));
+  assert(!off.includes('(Expected output)'), 'checkbox off: no table');
+  const empty = await pdfText(exportPDF(whileLoop(), 't'));
+  assert(!empty.includes('(Test plan)') && !empty.includes('(Expected output)'), 'empty test plan: no table');
+  const back = await readDiagramFile(new File([exportPDF(d, 't')], 'x.pdf'));
+  assert(back.tests[0].input === '150\n1 30', 'embedded JSON has the tests');
+});
+
+await test('PNG export with a test plan is taller; SVG stays diagram only', async () => {
+  const d = whileLoop();
+  d.tests = structuredClone(SAMPLE_TESTS);
+  const size = async (blob) => {
+    const img = new Image();
+    img.src = URL.createObjectURL(blob);
+    await img.decode();
+    return img.naturalHeight;
+  };
+  const tall = await size(await exportPNG(d));
+  const short = await size(await exportPNG(d, { testPlan: false }));
+  assert(tall > short, `${tall} vs ${short}`);
+  assert(!exportSVG(d).text.includes('Expected output'), 'SVG has no table');
+  assert(exportSVG(d).text.includes('Average speed'), 'but its embedded JSON has the tests');
+});
+
+await test('undo removes a typed test row', () => {
+  const h = new History();
+  const d = M.emptyDiagram();
+  h.reset(M.toJSON(d));
+  M.addTest(d);
+  h.record(M.toJSON(d));
+  d.tests[3].input = '42';
+  h.record(M.toJSON(d));
+  assert(M.fromJSON(h.undo()).tests[3].input === '', 'undo the typing');
+  assert(M.fromJSON(h.undo()).tests.length === 3, 'undo the new row');
+  assert(M.fromJSON(h.redo()).tests.length === 4, 'redo');
 });
 
 await test('loading rejects files that are not diagrams', () => {

@@ -7,22 +7,34 @@
 //                "w": 150, "h": 40 }],
 //   "arrows": [{ "id": "a1", "from": "s1", "to": "s2",
 //                "fromSide": null, "toSide": null, "label": "",
-//                "bends": [{ "x": 0, "y": 60 }] }]
+//                "bends": [{ "x": 0, "y": 60 }] }],
+//   "tests": [{ "input": "150\n1 30", "expected": "Average speed: 100.0 km/h",
+//               "checks": "a normal trip" }]
 // }
 //
 // Shape x/y are the shape's centre in px (96 dpi). w/h are optional: the
 // size the shape was resized to (it still grows to fit its text). fromSide/toSide are
 // "n" | "s" | "e" | "w", or null to let the router choose. bends is
 // optional: the points an arrow bent by hand passes through (both sides
-// are then set).
+// are then set). tests is the test plan (version 2; a version 1 file
+// opens with three empty tests).
 
 import { SHAPE_TYPES, SIDES, isContainer } from './shapes.js';
+import { FIELDS, emptyTest, emptyTests } from './testplan.js';
 
 export const FORMAT = 'cpsc100-flow-diagram';
-export const VERSION = 1;
+export const VERSION = 2;
 
 export function emptyDiagram() {
-  return { format: FORMAT, version: VERSION, shapes: [], arrows: [] };
+  return { format: FORMAT, version: VERSION, shapes: [], arrows: [], tests: emptyTests() };
+}
+
+export function addTest(diagram) {
+  diagram.tests.push(emptyTest());
+}
+
+export function removeTest(diagram, index) {
+  diagram.tests.splice(index, 1);
 }
 
 function nextId(diagram, prefix) {
@@ -109,6 +121,7 @@ export function toJSON(diagram) {
         bends?.length
           ? { id, from, to, fromSide, toSide, label, bends: bends.map(({ x, y }) => ({ x, y })) }
           : { id, from, to, fromSide, toSide, label })),
+      tests: (diagram.tests || []).map((t) => ({ input: t.input, expected: t.expected, checks: t.checks })),
     },
     null,
     2,
@@ -169,6 +182,12 @@ export function fromJSON(text) {
       : [];
     if (bends.length && arrow.fromSide && arrow.toSide) arrow.bends = bends;
     diagram.arrows.push(arrow);
+  }
+  if (Array.isArray(data.tests)) {
+    const text = (v) => (typeof v === 'string' ? v.replace(/\r\n?/g, '\n') : '');
+    diagram.tests = data.tests
+      .filter((t) => t && typeof t === 'object')
+      .map((t) => Object.fromEntries(FIELDS.map((f) => [f, text(t[f])])));
   }
   return diagram;
 }
