@@ -80,7 +80,10 @@
     </aside>
   </main>
 
-  <footer class="status" id="hint" aria-live="polite"></footer>
+  <footer class="status" id="hint">
+    <span id="hint-text" aria-live="polite"></span>
+    <span class="hint-keys" id="hint-keys"></span>
+  </footer>
   <div class="toast" id="toast" role="alert" hidden></div>
 
   <dialog id="name-dialog">
@@ -127,6 +130,10 @@
         <li>Turn on <b>Snap to grid</b> (top) to make shapes jump to the grey dots as you move them.</li>
         <li>Select a shape and drag a corner to make it bigger. <b>Reset size</b> makes it normal size again.</li>
         <li>Shapes inside a loop body move with it.</li>
+        <li>Select a shape and press the arrow keys to move it a little.</li>
+        <li>To copy a shape, select it and press <kbd>Ctrl</kbd> + <kbd>D</kbd>
+          (or <kbd>Ctrl</kbd> + <kbd>C</kbd>, then <kbd>Ctrl</kbd> + <kbd>V</kbd>).
+          Copying a loop body copies everything inside it too.</li>
       </ul>
 
       <h3>Draw an arrow</h3>
@@ -182,12 +189,19 @@
       </ul>
 
       <h3>Keys</h3>
+      <p class="help-note">On a Mac, use <kbd>⌘</kbd> instead of <kbd>Ctrl</kbd>.</p>
       <table class="keys">
         <tbody>
           <tr><td><kbd>Enter</kbd></td><td>type in the selected shape, or finish typing</td></tr>
           <tr><td><kbd>Shift</kbd> + <kbd>Enter</kbd></td><td>new line while typing</td></tr>
           <tr><td><kbd>Esc</kbd></td><td>cancel typing, or unselect</td></tr>
           <tr><td><kbd>Delete</kbd></td><td>delete the selected shape or arrow</td></tr>
+          <tr><td><kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd></td><td>move the selected shape a little (with <kbd>Shift</kbd>: further); with nothing selected, move around</td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>D</kbd></td><td>copy the selected shape</td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>C</kbd>, <kbd>Ctrl</kbd> + <kbd>V</kbd></td><td>copy, paste</td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>S</kbd></td><td>save the diagram</td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>O</kbd></td><td>open a diagram</td></tr>
+          <tr><td><kbd>+</kbd> <kbd>−</kbd></td><td>zoom in, zoom out</td></tr>
           <tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd></td><td>undo (on a Mac: <kbd>⌘</kbd> + <kbd>Z</kbd>)</td></tr>
           <tr><td><kbd>Ctrl</kbd> + <kbd>Y</kbd></td><td>redo (on a Mac: <kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd>)</td></tr>
           <tr><td><kbd>?</kbd></td><td>open this help</td></tr>

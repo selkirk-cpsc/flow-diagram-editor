@@ -41,6 +41,10 @@ boundary and a green function block.
   this test checks. Tab moves between boxes; **Add test** adds a row.
   PDF and PNG exports put the filled-in rows under the diagram (a
   checkbox in the export window leaves them out).
+- **Keys**: arrow keys nudge the selected shape (Shift: further);
+  Ctrl+D copies it (Ctrl+C / Ctrl+V also work; a loop body is copied with
+  its contents); Ctrl+S saves, Ctrl+O opens; + and − zoom. The Help
+  window lists them all.
 - **Undo / Redo**: the buttons at the top of the Edit section, or
   Ctrl+Z and Ctrl+Y (⌘Z and ⌘⇧Z on a Mac).
 - **Zoom and move around**: pinch or Ctrl + scroll to zoom. Scroll or

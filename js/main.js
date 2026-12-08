@@ -374,26 +374,53 @@ function updateToolbar() {
   $('btn-fit-size').disabled = !(shape && shape.w);
   $('btn-auto').disabled = !(arrow && (arrow.fromSide || arrow.toSide || arrow.bends));
 
+  // The hint bar: what to do with the mouse, then the keys that work
+  // right now. Help has the full list of keys.
   let hint;
+  let keys;
+  const inTestPlan = document.activeElement?.closest?.('#test-rows textarea');
   if (state.editing) {
-    hint = state.editing.kind === 'shape'
-      ? 'Type the text. Press Enter when done. Press Shift+Enter for a new line. Press Esc to undo your typing.'
-      : 'Type the label. Press Enter when done. Press Esc to undo your typing.';
+    hint = state.editing.kind === 'shape' ? 'Type the text.' : 'Type the label.';
+    keys = state.editing.kind === 'shape'
+      ? [['Shift+Enter', 'new line'], ['Enter', 'done'], ['Esc', 'cancel']]
+      : [['Enter', 'done'], ['Esc', 'cancel']];
+  } else if (inTestPlan) {
+    hint = 'Write the test. Write the output exactly as the program prints it.';
+    keys = [['Tab', 'next box'], ['Shift+Tab', 'back'], ['Enter', 'new line']];
   } else if (fromDecision) {
-    hint = 'Double-click the arrow (or click Swap True / False) to swap the labels. Drag a square or a circle to move the arrow\'s lines.';
+    hint = 'Double-click the arrow to swap True and False. Drag a square or a circle to move its lines.';
+    keys = [['Delete', 'delete'], ['Esc', 'unselect']];
   } else if (arrow) {
-    hint = 'Double-click the arrow to add a label. Drag a square or a circle to move the arrow\'s lines. Press Delete to remove it.';
+    hint = 'Double-click the arrow to add a label. Drag a square or a circle to move its lines.';
+    keys = [['Delete', 'delete'], ['Esc', 'unselect']];
   } else if (shape && isContainer(shape)) {
-    hint = 'Drag a corner to resize the loop body. Put shapes inside it: they move with it. Double-click to add a label.';
+    hint = 'Drag a corner to resize. Shapes inside move with it.';
+    keys = [['Enter', 'label'], ['Arrows', 'move'], [`${CTRL}+D`, 'copy'], ['Delete', 'delete']];
   } else if (shape) {
-    hint = 'Double-click or press Enter to type. Drag a blue dot to another shape to draw an arrow. Drag a corner to resize.';
+    hint = 'Drag a blue dot to another shape to draw an arrow. Drag a corner to resize.';
+    keys = [['Enter', 'type'], ['Arrows', 'move'], [`${CTRL}+D`, 'copy'], ['Delete', 'delete']];
   } else if (!state.diagram.shapes.length) {
-    hint = 'Click a shape on the left (or drag it here) to add it to your diagram. Click Help (top right) to learn how the editor works.';
+    hint = 'Click a shape on the left (or drag it here) to add it to your diagram.';
+    keys = [['?', 'help and all keys']];
   } else {
-    hint = 'Click a shape to select it. Drag from a blue dot to another shape to draw an arrow. Drag the background to move around.';
+    hint = 'Click a shape to select it. Drag the background to move around.';
+    keys = [['Arrows', 'move around'], ['+ / −', 'zoom'], [`${CTRL}+Z`, 'undo'], ['?', 'all keys']];
   }
-  $('hint').textContent = hint;
+  $('hint-text').textContent = hint;
+  const list = $('hint-keys');
+  list.replaceChildren();
+  for (const [k, what] of keys) {
+    const item = document.createElement('span');
+    item.className = 'hint-key';
+    const kbd = document.createElement('kbd');
+    kbd.textContent = k;
+    item.append(kbd, ` ${what}`);
+    list.append(item);
+  }
 }
+
+// Mac keyboards use ⌘ where others use Ctrl.
+const CTRL = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? '⌘' : 'Ctrl';
 
 // ---------------------------------------------------------------- messages
 
@@ -488,6 +515,88 @@ function addNewShape(type, at) {
   changed();
   ensureVisible(state.scene.geo.get(shape.id).box);
   startEdit('shape', shape.id, true);
+}
+
+// ---------------------------------------------------------------- nudge, copy and paste
+
+// A shape and, for a loop body, everything inside it.
+function groupOf(shape) {
+  return isContainer(shape) ? [shape, ...contents(shape)] : [shape];
+}
+
+// Moves the selected shape (with a loop body's contents, and hand-bent
+// arrows between moved shapes) by dx, dy. Holding an arrow key repeats
+// this; the undo step is recorded when the key is let go.
+function nudgeSelected(dx, dy) {
+  const shape = state.selected?.kind === 'shape' && M.findShape(state.diagram, state.selected.id);
+  if (!shape) return false;
+  const group = groupOf(shape);
+  const ids = new Set(group.map((g) => g.id));
+  for (const g of group) {
+    g.x += dx;
+    g.y += dy;
+  }
+  if (state.snapGrid) {
+    // Keep the moved shape on a grid dot; its contents move the same way.
+    const ox = snapToGrid(shape.x) - shape.x;
+    const oy = snapToGrid(shape.y) - shape.y;
+    for (const g of group) {
+      g.x += ox;
+      g.y += oy;
+    }
+    dx += ox;
+    dy += oy;
+  }
+  for (const a of state.diagram.arrows) {
+    if (a.bends && ids.has(a.from) && ids.has(a.to)) a.bends = a.bends.map((q) => ({ x: q.x + dx, y: q.y + dy }));
+  }
+  state.dirty = true;
+  render();
+  ensureVisible(state.scene.geo.get(shape.id).box);
+  autosaveSoon();
+  return true;
+}
+
+// The editor's own clipboard: copies of shapes and the arrows between them.
+let clipboard = null;
+
+function copySelected() {
+  const shape = state.selected?.kind === 'shape' && M.findShape(state.diagram, state.selected.id);
+  if (!shape) return false;
+  const group = groupOf(shape);
+  const ids = new Set(group.map((g) => g.id));
+  clipboard = {
+    shapes: structuredClone(group),
+    arrows: structuredClone(state.diagram.arrows.filter((a) => ids.has(a.from) && ids.has(a.to))),
+    pasted: 0,
+  };
+  return true;
+}
+
+// Pastes the copied shapes a little below and to the right of the
+// original (further each time), and selects the pasted shape.
+function paste() {
+  if (!clipboard) return false;
+  commitEdit();
+  clipboard.pasted++;
+  const off = clipboard.pasted * 2 * GRID;
+  const newId = new Map();
+  for (const c of clipboard.shapes) {
+    const s = M.addShape(state.diagram, c.type, c.x + off, c.y + off, c.text);
+    delete s.w;
+    delete s.h;
+    if (c.w) Object.assign(s, { w: c.w, h: c.h });
+    newId.set(c.id, s.id);
+  }
+  for (const c of clipboard.arrows) {
+    const a = M.addArrow(state.diagram, newId.get(c.from), newId.get(c.to), c.fromSide, c.toSide);
+    a.label = c.label;
+    if (c.bends) a.bends = c.bends.map((q) => ({ x: q.x + off, y: q.y + off }));
+  }
+  state.selected = { kind: 'shape', id: newId.get(clipboard.shapes[0].id) };
+  changed();
+  ensureVisible(state.scene.geo.get(state.selected.id).box);
+  return true;
 }
 
 function deleteSelected() {
@@ -1149,11 +1258,40 @@ document.addEventListener('keydown', (e) => {
   // belong to the text box, which has its own undo.
   if (e.target.closest?.('input, textarea, dialog') || state.editing) return;
   const key = e.key.toLowerCase();
-  if ((e.ctrlKey || e.metaKey) && !e.altKey && (key === 'z' || key === 'y')) {
+  const ctrl = (e.ctrlKey || e.metaKey) && !e.altKey;
+  if (ctrl && (key === 'z' || key === 'y')) {
     e.preventDefault();
     undoRedo(key === 'y' || e.shiftKey);
+  } else if (ctrl && key === 's') {
+    e.preventDefault();          // not the browser's "save this web page"
+    saveJSON();
+  } else if (ctrl && key === 'o') {
+    e.preventDefault();
+    $('file-input').click();
   } else if (e.target.closest?.('#test-panel')) {
-    // On the test plan's buttons, Delete and Enter are not for the diagram.
+    // On the test plan's buttons, keys are not for the diagram.
+  } else if (ctrl && key === 'c') {
+    if (copySelected()) e.preventDefault();
+  } else if (ctrl && key === 'v') {
+    if (paste()) e.preventDefault();
+  } else if (ctrl && key === 'd') {
+    e.preventDefault();          // not the browser's bookmark
+    if (copySelected()) paste();
+  } else if (e.key.startsWith('Arrow') && !ctrl) {
+    e.preventDefault();
+    const [dx, dy] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    // A small step, or one grid dot with Snap to grid on; Shift: 1 cm.
+    const step = e.shiftKey ? 2 * GRID : state.snapGrid ? GRID : 2;
+    if (!nudgeSelected(dx * step, dy * step)) {
+      // Nothing selected: move around the diagram.
+      state.view.x += (dx * 60) / state.view.zoom;
+      state.view.y += (dy * 60) / state.view.zoom;
+      applyView();
+    }
+  } else if ((e.key === '+' || e.key === '=') && !ctrl) {
+    zoomCentre(1.25);
+  } else if (e.key === '-' && !ctrl) {
+    zoomCentre(0.8);
   } else if (e.key === 'Delete' || e.key === 'Backspace') {
     if (state.selected) {
       e.preventDefault();
@@ -1169,6 +1307,11 @@ document.addEventListener('keydown', (e) => {
     e.preventDefault();
     openHelp();
   }
+});
+
+// A nudge with the arrow keys is one undo step when the key is let go.
+document.addEventListener('keyup', (e) => {
+  if (e.key.startsWith('Arrow') && !state.editing && !e.target.closest?.('input, textarea, dialog')) record();
 });
 
 window.addEventListener('resize', applyView);
@@ -1239,6 +1382,10 @@ testRows.addEventListener('input', (e) => {
   grow(box);
   autosaveSoon();
 });
+
+// The hint bar shows the test plan's keys while a box has the cursor.
+testRows.addEventListener('focusin', updateToolbar);
+testRows.addEventListener('focusout', () => setTimeout(updateToolbar));
 
 // A finished edit of a box (it loses focus) is one undo step.
 testRows.addEventListener('change', (e) => {
