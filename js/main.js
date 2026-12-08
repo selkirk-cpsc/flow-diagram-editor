@@ -277,9 +277,11 @@ function updateToolbar() {
   const fromDecision = arrow && M.findShape(state.diagram, arrow.from)?.type === 'decision';
   const decisionWithArrows = shape?.type === 'decision' && M.outgoing(state.diagram, shape.id).length > 0;
 
+  // The Edit panel shows only the buttons that apply to the selected item.
+  $('edit-empty').hidden = !!sel;
   $('btn-edit').textContent = arrow ? 'Edit label' : 'Edit text';
-  $('btn-edit').disabled = !sel || fromDecision;
-  $('btn-delete').disabled = !sel;
+  $('btn-edit').hidden = !sel || fromDecision;
+  $('btn-delete').hidden = !sel;
   $('btn-swap').hidden = !(fromDecision || decisionWithArrows);
   $('btn-auto').hidden = !arrow;
   $('btn-fit-size').hidden = !shape;

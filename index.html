@@ -20,13 +20,6 @@
       <button id="btn-png" title="Export as a PNG image">Export PNG</button>
       <button id="btn-svg" title="Export as an SVG image">Export SVG</button>
     </div>
-    <div class="group" role="group" aria-label="Selected item">
-      <button id="btn-edit" title="Type in the selected shape (Enter)">Edit text</button>
-      <button id="btn-swap" title="Swap the True and False arrows">Swap True / False</button>
-      <button id="btn-auto" title="Let the editor choose this arrow's path again">Auto route</button>
-      <button id="btn-fit-size" title="Make the shape its normal size again">Reset size</button>
-      <button id="btn-delete" title="Delete the selected item (Delete)">Delete</button>
-    </div>
     <div class="group zoom" role="group" aria-label="Zoom">
       <button id="btn-zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
       <span id="zoom-level" aria-live="polite">150%</span>
@@ -36,9 +29,20 @@
   </header>
 
   <main>
-    <nav class="palette" id="palette" aria-label="Shapes">
-      <p class="palette-title">Shapes</p>
-    </nav>
+    <aside class="sidebar">
+      <nav class="palette" id="palette" aria-label="Shapes">
+        <h2 class="panel-title">Shapes</h2>
+      </nav>
+      <section class="edit-panel" aria-labelledby="edit-title">
+        <h2 class="panel-title" id="edit-title">Edit</h2>
+        <p class="edit-empty" id="edit-empty">Click a shape or arrow to change it.</p>
+        <button id="btn-edit" title="Type in the selected shape (Enter)">Edit text</button>
+        <button id="btn-swap" title="Swap the True and False arrows">Swap True / False</button>
+        <button id="btn-auto" title="Let the editor choose this arrow's path again">Auto route</button>
+        <button id="btn-fit-size" title="Make the shape its normal size again">Reset size</button>
+        <button id="btn-delete" title="Delete the selected item (Delete)">Delete</button>
+      </section>
+    </aside>
     <div class="canvas-wrap" id="canvas-wrap">
       <svg id="canvas" xmlns="http://www.w3.org/2000/svg" aria-label="Diagram">
         <g id="content"></g>

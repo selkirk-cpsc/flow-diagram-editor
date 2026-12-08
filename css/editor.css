@@ -84,19 +84,27 @@ main {
   min-height: 0;
 }
 
-/* Shape palette */
+/* Left panel: shapes, then the Edit buttons for the selected item. */
 
-.palette {
+.sidebar {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 14px;
+  width: 180px;
   padding: 10px;
   background: var(--panel);
   border-right: 1px solid var(--border);
   overflow-y: auto;
 }
 
-.palette-title {
+.palette,
+.edit-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.panel-title {
   margin: 0 0 2px;
   font-size: 13px;
   font-weight: 600;
@@ -107,25 +115,36 @@ main {
 
 .palette-item {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  width: 124px;
-  padding: 8px 6px;
+  gap: 8px;
+  padding: 5px 6px;
   touch-action: none;
   user-select: none;
 }
 
 .palette-item svg {
-  width: 96px;
-  height: 40px;
+  flex: none;
+  width: 48px;
+  height: 24px;
   pointer-events: none;
 }
 
 .palette-item span {
   font-size: 13px;
-  text-align: center;
+  text-align: left;
 }
+
+.edit-panel button {
+  text-align: left;
+}
+
+.edit-empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.edit-empty[hidden] { display: none; }
 
 /* Canvas */
 
