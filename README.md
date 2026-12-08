@@ -15,6 +15,8 @@ boundary and a green function block.
   shape) or drag it onto the diagram. Type its text, then press Enter.
   Use Shift+Enter for a new line.
 - **Edit text**: double-click a shape, or select it and press Enter.
+- **Help**: click **Help** (top right) or press `?` for a short guide
+  to everything below, including the keys.
 - **Draw an arrow**: point at a shape to see its blue dots, then drag
   from a dot to another shape. The first arrow out of a decision is
   labelled True, the second False. Double-click a decision arrow to swap

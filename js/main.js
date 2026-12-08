@@ -302,7 +302,7 @@ function updateToolbar() {
   } else if (shape) {
     hint = 'Double-click or press Enter to type. Drag a blue dot to another shape to draw an arrow. Drag a corner to resize.';
   } else if (!state.diagram.shapes.length) {
-    hint = 'Click a shape on the left (or drag it here) to add it to your diagram.';
+    hint = 'Click a shape on the left (or drag it here) to add it to your diagram. Click Help (top right) to learn how the editor works.';
   } else {
     hint = 'Click a shape to select it. Drag from a blue dot to another shape to draw an arrow. Drag the background to move around.';
   }
@@ -1028,6 +1028,15 @@ $('btn-delete').addEventListener('click', deleteSelected);
 $('btn-zoom-in').addEventListener('click', () => zoomCentre(1.25));
 $('btn-zoom-out').addEventListener('click', () => zoomCentre(0.8));
 $('btn-fit').addEventListener('click', fitView);
+$('btn-help').addEventListener('click', openHelp);
+
+function openHelp() {
+  commitEdit();
+  const dialog = $('help-dialog');
+  if (dialog.open) return;
+  dialog.showModal();
+  dialog.querySelector('.help-body').scrollTop = 0;
+}
 
 document.addEventListener('keydown', (e) => {
   if (e.target.closest?.('input, textarea, dialog') || state.editing) return;
@@ -1042,6 +1051,9 @@ document.addEventListener('keydown', (e) => {
   } else if (e.key === 'Escape') {
     state.selected = null;
     render();
+  } else if (e.key === '?') {
+    e.preventDefault();
+    openHelp();
   }
 });
 

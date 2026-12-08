@@ -26,6 +26,7 @@
       <button id="btn-zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
       <button id="btn-fit" title="Show the whole diagram">Fit</button>
     </div>
+    <button id="btn-help" class="help-button" title="How to use the editor (?)">Help</button>
   </header>
 
   <main>
@@ -66,6 +67,84 @@
         <button value="ok" class="primary" id="name-ok">Save</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog id="help-dialog" class="help" aria-labelledby="help-title">
+    <form method="dialog" class="help-head">
+      <h2 id="help-title">How to use the editor</h2>
+      <button value="close" aria-label="Close help">Close</button>
+    </form>
+    <div class="help-body">
+      <h3>Add a shape</h3>
+      <ul>
+        <li>Click a shape on the left. If a shape is selected, the new one goes under it.</li>
+        <li>Or drag a shape from the left onto the diagram.</li>
+        <li>To put a shape inside a loop body, select the loop body first, then click the shape.</li>
+      </ul>
+
+      <h3>Type text in a shape</h3>
+      <ul>
+        <li>Double-click the shape, or select it and press <kbd>Enter</kbd>.</li>
+        <li>Press <kbd>Shift</kbd> + <kbd>Enter</kbd> to start a new line.</li>
+        <li>Press <kbd>Enter</kbd> when you are done.</li>
+        <li>Press <kbd>Esc</kbd> to cancel what you typed.</li>
+      </ul>
+
+      <h3>Move and resize</h3>
+      <ul>
+        <li>Drag a shape to move it. A pink line shows when it lines up with another shape.</li>
+        <li>Select a shape and drag a corner to make it bigger. <b>Reset size</b> makes it normal size again.</li>
+        <li>Shapes inside a loop body move with it.</li>
+      </ul>
+
+      <h3>Draw an arrow</h3>
+      <ul>
+        <li>Point at a shape to see its blue dots. Drag from a dot to another shape.</li>
+        <li>The first arrow out of a decision is <b>True</b>, the second is <b>False</b>.
+          Double-click one of them (or click <b>Swap True / False</b>) to swap them.</li>
+        <li>Double-click any other arrow to give it a label, e.g. "loop back".</li>
+        <li>A loop body has no dots. Draw the loop-back arrow from the last shape
+          inside the loop body to the decision.</li>
+      </ul>
+
+      <h3>Change where an arrow goes</h3>
+      <ul>
+        <li>Click the arrow. Drag a circle to move a corner, or a square to move a line.</li>
+        <li><b>Auto route</b> lets the editor choose the path again.</li>
+      </ul>
+
+      <h3>Delete</h3>
+      <ul>
+        <li>Select a shape or arrow and press <kbd>Delete</kbd> (or click <b>Delete</b>).
+          Deleting a shape also deletes its arrows.</li>
+        <li>There is no undo yet, so save your work often.</li>
+      </ul>
+
+      <h3>Move around the diagram</h3>
+      <ul>
+        <li>Drag the background, or scroll, to move around.</li>
+        <li>Pinch, or hold <kbd>Ctrl</kbd> and scroll, to zoom. <b>Fit</b> shows the whole diagram.</li>
+      </ul>
+
+      <h3>Save and hand in</h3>
+      <ul>
+        <li><b>Save…</b> keeps your diagram as a <code>.json</code> file. <b>Open…</b> opens it again.</li>
+        <li><b>Export PDF</b> or <b>Export PNG</b> makes a file to upload to Moodle.
+          Use the file name your assignment asks for.</li>
+        <li>You can open an exported PDF, PNG or SVG in the editor again to keep working on it.</li>
+      </ul>
+
+      <h3>Keys</h3>
+      <table class="keys">
+        <tbody>
+          <tr><td><kbd>Enter</kbd></td><td>type in the selected shape, or finish typing</td></tr>
+          <tr><td><kbd>Shift</kbd> + <kbd>Enter</kbd></td><td>new line while typing</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>cancel typing, or unselect</td></tr>
+          <tr><td><kbd>Delete</kbd></td><td>delete the selected shape or arrow</td></tr>
+          <tr><td><kbd>?</kbd></td><td>open this help</td></tr>
+        </tbody>
+      </table>
+    </div>
   </dialog>
 
   <input type="file" id="file-input" hidden
