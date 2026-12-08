@@ -138,6 +138,17 @@ main {
   text-align: left;
 }
 
+.undo-row {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 4px;
+}
+
+.undo-row button {
+  flex: 1;
+  text-align: center;
+}
+
 .edit-empty {
   margin: 0;
   font-size: 13px;

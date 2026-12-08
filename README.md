@@ -32,6 +32,8 @@ boundary and a green function block.
   Arrows do not attach to the loop body itself: draw the loop-back arrow
   from the last shape inside it to the decision.
 - **Delete**: select a shape or arrow and press Delete.
+- **Undo / Redo**: the buttons at the top of the Edit section, or
+  Ctrl+Z and Ctrl+Y (⌘Z and ⌘⇧Z on a Mac).
 - **Zoom and move around**: pinch or Ctrl + scroll to zoom. Scroll or
   drag the background to move around.
 - **Save… / Open…**: save a `.json` file and open it again later.

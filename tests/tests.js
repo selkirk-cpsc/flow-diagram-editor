@@ -6,6 +6,7 @@ import { CM, SHAPE_TYPES, geometry, naturalSize } from '../js/shapes.js';
 import * as M from '../js/model.js';
 import { buildScene, labelBox } from '../js/render.js';
 import { dragBend, dragSegment } from '../js/routing.js';
+import { History } from '../js/history.js';
 import { exportPDF, exportPNG, exportSVG, readDiagramFile } from '../js/export.js';
 import { extractJSONFromPDF, pdfString } from '../js/pdf.js';
 import { extractJSONFromPNG } from '../js/png.js';
@@ -339,6 +340,33 @@ await test('JSON keeps hand-bent arrows; bends without sides are dropped', () =>
   raw.arrows[0].fromSide = null;
   assert(!M.fromJSON(JSON.stringify(raw)).arrows[0].bends, 'bends need both sides');
   assert(!('bends' in JSON.parse(M.toJSON(whileLoop())).arrows[0]), 'no bends key on normal arrows');
+});
+
+await test('undo and redo step through recorded diagrams', () => {
+  const h = new History();
+  const d = M.emptyDiagram();
+  h.reset(M.toJSON(d));
+  assert(!h.canUndo() && !h.canRedo(), 'empty history');
+  const s = M.addShape(d, 'process', 0, 0, 'x = 1');
+  assert(h.record(M.toJSON(d)), 'add recorded');
+  s.x = 50;
+  h.record(M.toJSON(d));
+  assert(!h.record(M.toJSON(d)), 'no change is not recorded');
+  assert(M.fromJSON(h.undo()).shapes[0].x === 0, 'undo the move');
+  assert(M.fromJSON(h.undo()).shapes.length === 0, 'undo the add');
+  assert(h.undo() === null, 'nothing more to undo');
+  assert(M.fromJSON(h.redo()).shapes.length === 1, 'redo the add');
+  s.text = 'y = 2';
+  h.record(M.toJSON(d));
+  assert(!h.canRedo(), 'a new change drops the undone steps');
+  assert(M.fromJSON(h.undo()).shapes[0].text === 'x = 1', 'undo the typing');
+});
+
+await test('undo history keeps at most its limit', () => {
+  const h = new History(3);
+  h.reset('a');
+  for (const snap of ['b', 'c', 'd']) h.record(snap);
+  assert(h.undo() === 'c' && h.undo() === 'b' && h.undo() === null);
 });
 
 await test('loading rejects files that are not diagrams', () => {

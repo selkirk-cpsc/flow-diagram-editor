@@ -36,6 +36,10 @@
       </nav>
       <section class="edit-panel" aria-labelledby="edit-title">
         <h2 class="panel-title" id="edit-title">Edit</h2>
+        <div class="undo-row">
+          <button id="btn-undo" title="Undo (Ctrl+Z)">Undo</button>
+          <button id="btn-redo" title="Redo (Ctrl+Y)">Redo</button>
+        </div>
         <p class="edit-empty" id="edit-empty">Click a shape or arrow to change it.</p>
         <button id="btn-edit" title="Type in the selected shape (Enter)">Edit text</button>
         <button id="btn-swap" title="Swap the True and False arrows">Swap True / False</button>
@@ -113,11 +117,12 @@
         <li><b>Auto route</b> lets the editor choose the path again.</li>
       </ul>
 
-      <h3>Delete</h3>
+      <h3>Delete and undo</h3>
       <ul>
         <li>Select a shape or arrow and press <kbd>Delete</kbd> (or click <b>Delete</b>).
           Deleting a shape also deletes its arrows.</li>
-        <li>There is no undo yet, so save your work often.</li>
+        <li>Made a mistake? Click <b>Undo</b> (or press <kbd>Ctrl</kbd> + <kbd>Z</kbd>).
+          <b>Redo</b> (<kbd>Ctrl</kbd> + <kbd>Y</kbd>) puts it back.</li>
       </ul>
 
       <h3>Move around the diagram</h3>
@@ -141,6 +146,8 @@
           <tr><td><kbd>Shift</kbd> + <kbd>Enter</kbd></td><td>new line while typing</td></tr>
           <tr><td><kbd>Esc</kbd></td><td>cancel typing, or unselect</td></tr>
           <tr><td><kbd>Delete</kbd></td><td>delete the selected shape or arrow</td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>Z</kbd></td><td>undo (on a Mac: <kbd>⌘</kbd> + <kbd>Z</kbd>)</td></tr>
+          <tr><td><kbd>Ctrl</kbd> + <kbd>Y</kbd></td><td>redo (on a Mac: <kbd>⌘</kbd> + <kbd>Shift</kbd> + <kbd>Z</kbd>)</td></tr>
           <tr><td><kbd>?</kbd></td><td>open this help</td></tr>
         </tbody>
       </table>

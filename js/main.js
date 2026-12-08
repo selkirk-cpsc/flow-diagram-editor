@@ -6,6 +6,7 @@ import {
 import * as M from './model.js';
 import { buildScene, drawOrder, drawScene, el, labelBox, sceneBounds } from './render.js';
 import { dragBend, dragSegment } from './routing.js';
+import { History } from './history.js';
 import { exportPDF, exportPNG, exportSVG, readDiagramFile } from './export.js';
 
 const PALETTE = ['startstop', 'process', 'io', 'decision', 'loopbody', 'function'];
@@ -120,6 +121,33 @@ function render() {
 }
 
 function changed() {
+  record();
+  render();
+}
+
+// ---------------------------------------------------------------- undo / redo
+
+const history = new History();
+
+// Adds the diagram to the undo history if it changed since the last
+// record. Called when a change is finished (not on every step of a drag
+// or every key typed), so one undo takes back one whole action.
+function record() {
+  if (history.record(M.toJSON(state.diagram))) state.dirty = true;
+  updateToolbar();
+}
+
+function undoRedo(redo) {
+  commitEdit();
+  if (state.drag) return;
+  const snapshot = redo ? history.redo() : history.undo();
+  if (snapshot === null) return;
+  state.diagram = M.fromJSON(snapshot);
+  const sel = state.selected;
+  if (sel && !(sel.kind === 'shape' ? M.findShape(state.diagram, sel.id) : M.findArrow(state.diagram, sel.id))) {
+    state.selected = null;
+  }
+  state.hover = null;
   state.dirty = true;
   render();
 }
@@ -278,6 +306,8 @@ function updateToolbar() {
   const decisionWithArrows = shape?.type === 'decision' && M.outgoing(state.diagram, shape.id).length > 0;
 
   // The Edit panel shows only the buttons that apply to the selected item.
+  $('btn-undo').disabled = !history.canUndo();
+  $('btn-redo').disabled = !history.canRedo();
   $('edit-empty').hidden = !!sel;
   $('btn-edit').textContent = arrow ? 'Edit label' : 'Edit text';
   $('btn-edit').hidden = !sel || fromDecision;
@@ -537,9 +567,9 @@ function finishEdit(keep) {
   if (!ed) return;
   if (!keep) textEditor.value = ed.original;
   applyEditorText();
-  if (keep && textEditor.value !== ed.original) state.dirty = true;
   state.editing = null;
   textEditor.hidden = true;
+  record();
   render();
 }
 
@@ -777,6 +807,7 @@ function endPointer(e) {
       toast('To draw an arrow, let go of the mouse on another shape.');
     }
   }
+  record();
   render();
 }
 
@@ -967,6 +998,8 @@ async function openFile(file) {
     state.diagram = diagram;
     state.selected = null;
     state.hover = null;
+    // Opening a file can be undone, in case it replaced work by mistake.
+    history.record(M.toJSON(state.diagram));
     state.dirty = false;
     state.fileBase = file.name.replace(/\.[^.]*$/, '') || 'diagram';
     render();
@@ -983,6 +1016,7 @@ function newDiagram() {
   state.diagram = M.emptyDiagram();
   state.selected = null;
   state.hover = null;
+  history.record(M.toJSON(state.diagram));
   state.dirty = false;
   state.fileBase = 'diagram';
   render();
@@ -1029,6 +1063,8 @@ $('btn-zoom-in').addEventListener('click', () => zoomCentre(1.25));
 $('btn-zoom-out').addEventListener('click', () => zoomCentre(0.8));
 $('btn-fit').addEventListener('click', fitView);
 $('btn-help').addEventListener('click', openHelp);
+$('btn-undo').addEventListener('click', () => undoRedo(false));
+$('btn-redo').addEventListener('click', () => undoRedo(true));
 
 function openHelp() {
   commitEdit();
@@ -1039,8 +1075,14 @@ function openHelp() {
 }
 
 document.addEventListener('keydown', (e) => {
+  // While typing (in a shape, a file name or, later, the test plan), keys
+  // belong to the text box, which has its own undo.
   if (e.target.closest?.('input, textarea, dialog') || state.editing) return;
-  if (e.key === 'Delete' || e.key === 'Backspace') {
+  const key = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && (key === 'z' || key === 'y')) {
+    e.preventDefault();
+    undoRedo(key === 'y' || e.shiftKey);
+  } else if (e.key === 'Delete' || e.key === 'Backspace') {
     if (state.selected) {
       e.preventDefault();
       deleteSelected();
@@ -1062,8 +1104,9 @@ window.addEventListener('resize', applyView);
 // ---------------------------------------------------------------- start
 
 buildPalette();
+history.reset(M.toJSON(state.diagram));
 render();
 fitView();
 
 // For automated tests.
-window.__editor = { state, render, addNewShape };
+window.__editor = { state, render, addNewShape, history, record };

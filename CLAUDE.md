@@ -96,9 +96,11 @@ Build in milestones. Each one should leave a working, deployable editor.
 2. **Test plan panel**: a toggle that opens a right-hand panel where
    students write the test plan for the program they are planning (see
    "Test plan panel" below). Build this next: the assignments' design
-   questions need it.
+   questions need it. Milestone 2 also adds **undo/redo** (Undo and Redo
+   buttons in the left panel's Edit section, Ctrl+Z / Ctrl+Y), which
+   the test plan needs.
 3. **Classroom-ready**: snap-to-grid and alignment guides, clean
-   right-angle arrow routing (especially loop-backs), undo/redo, autosave
+   right-angle arrow routing (especially loop-backs), autosave
    to the browser so a closed tab does not lose work, keyboard shortcuts,
    starter templates (`if`, `while`, `do-while`, `for`), the week-based
    shape palette.
