@@ -74,6 +74,13 @@ button.primary {
   border-color: var(--accent);
   color: #fff;
 }
+button.primary:hover:not(:disabled) { background: #1554b3; border-color: #1554b3; }
+
+/* Export: PDF is the file to hand in, so it stands out; the others are smaller. */
+#btn-pdf { font-weight: 600; padding: 5px 16px; }
+.other-label { margin-left: 6px; font-size: 12px; }
+button.minor { font-size: 12px; padding: 3px 7px; color: var(--muted); }
+button.minor:hover:not(:disabled) { color: var(--text); }
 
 .zoom #zoom-level {
   min-width: 3.5em;
@@ -580,6 +587,8 @@ body.demo .trace-var-name { font-size: 18px; }
    bigger and bolder by the editor (see render.js). */
 
 body.demo button { font-size: 16px; padding: 5px 10px; }
+body.demo button.minor { font-size: 13px; padding: 4px 8px; }
+body.demo #btn-pdf { padding: 5px 16px; }
 body.demo .toolbar h1 { display: none; }   /* room for the bigger buttons */
 body.demo .toolbar { gap: 6px 12px; }
 body.demo .zoom #zoom-level { font-size: 16px; }
@@ -649,6 +658,13 @@ kbd {
 }
 
 .help-note { margin: 0 0 4px; }
+.help-tip {
+  margin: 6px 0;
+  padding: 8px 10px;
+  background: #eaf1fc;
+  border-left: 4px solid var(--accent);
+  border-radius: 4px;
+}
 
 .keys td {
   padding: 3px 12px 3px 0;

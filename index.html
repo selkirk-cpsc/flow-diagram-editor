@@ -17,10 +17,11 @@
     </div>
     <div class="group" role="group" aria-labelledby="export-label">
       <span class="group-label" id="export-label">Export</span>
-      <button id="btn-pdf" title="Export as a PDF file (to hand in)">PDF</button>
-      <button id="btn-png" title="Export as a PNG image">PNG</button>
-      <button id="btn-svg" title="Export as an SVG image">SVG</button>
-      <button id="btn-tikz" title="Export as TikZ, for a LaTeX document">TikZ</button>
+      <button id="btn-pdf" class="primary" title="Export as a PDF file: this is the file to hand in">PDF</button>
+      <span class="group-label other-label">other:</span>
+      <button id="btn-png" class="minor" title="Export as a PNG image, e.g. to paste into a document">PNG</button>
+      <button id="btn-svg" class="minor" title="Export as an SVG image">SVG</button>
+      <button id="btn-tikz" class="minor" title="Export as TikZ, for a LaTeX document">TikZ</button>
     </div>
     <div class="group zoom" role="group" aria-label="Zoom">
       <button id="btn-zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
@@ -213,10 +214,14 @@
           diagram is back when you open the editor again on the same computer.</li>
         <li>College computers may clear this when you log out, so click <b>Save…</b> to keep
           your diagram as a <code>.json</code> file. <b>Open…</b> opens it again.</li>
-        <li><b>Export PDF</b> (or <b>PNG</b>) makes a file to upload to Moodle.
-          Use the file name your assignment asks for.</li>
+      </ul>
+      <p class="help-tip"><b>For assignments, upload the PDF.</b> Click <b>Export PDF</b> and use the
+        file name your assignment asks for. The PDF holds your diagram and your test plan.
+        Do not hand in a screenshot or use <b>Print to PDF</b>: those files cannot be opened in the editor again.</p>
+      <ul>
+        <li><b>PNG</b> and <b>SVG</b> make pictures, e.g. to put in a document.
+          <b>TikZ</b> makes a <code>.tex</code> file for LaTeX documents.</li>
         <li>You can open an exported PDF, PNG, SVG or TikZ file in the editor again to keep working on it.</li>
-        <li><b>TikZ</b> makes a <code>.tex</code> file for LaTeX documents.</li>
       </ul>
 
       <h3>Trace</h3>

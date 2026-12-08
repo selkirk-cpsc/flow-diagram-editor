@@ -61,7 +61,8 @@ boundary and a green function block.
   work, and come back the next time the editor opens in that browser.
   **New** starts a fresh one.
 - **Save… / Open…**: save a `.json` file and open it again later.
-- **Export PDF / PNG / SVG / TikZ**: the student types the file name. TikZ
+- **Export PDF / PNG / SVG / TikZ**: PDF is the main button, as it is the
+  file to hand in (the Help dialog says so too). The student types the file name. TikZ
   makes a `.tex` file using the course's TikZ styles; it compiles on its
   own, and its `tikzpicture` can be pasted into a handout. Every
   export also stores the diagram inside the file, so **Open…** can load
