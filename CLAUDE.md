@@ -9,6 +9,11 @@ uses:
 2. **Student use**: students draw flow diagrams for practice in
    tutorials, and export them to upload to Moodle for assignments.
 
+The instructor also plans to use it in a second course taught in
+**Python**, so keep features and wording language-neutral: nothing that
+only makes sense for C (e.g. trace mode shows "?" for a variable with
+no value yet, which fits both C's garbage and Python's "not defined").
+
 Students are first-year programmers using college lab computers or their
 own laptops. The editor must work with no install, no login and no
 account: they open a link and start drawing.

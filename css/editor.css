@@ -208,6 +208,131 @@ main {
   color: var(--muted);
 }
 
+/* Panel tabs: Test plan | Trace */
+
+.panel-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.panel-tabs button {
+  border: none;
+  border-bottom: 3px solid transparent;
+  border-radius: 0;
+  background: none;
+  padding: 6px 10px 5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.panel-tabs button[aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+/* Trace */
+
+.trace-intro,
+.trace-status {
+  margin: 0 0 8px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.trace-status { color: var(--text); font-weight: 600; min-height: 1.2em; }
+
+.trace-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.trace-choice { min-width: 5em; font-weight: 600; }
+
+.trace-scroll { overflow-x: auto; margin-bottom: 8px; }
+
+.trace-table {
+  border-collapse: collapse;
+  min-width: 100%;
+}
+
+.trace-table th {
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  padding: 4px;
+  vertical-align: bottom;
+}
+
+.trace-table td {
+  padding: 3px;
+  vertical-align: top;
+}
+
+.trace-table td.trace-num,
+.trace-table th.trace-num {
+  width: 3em;
+  color: var(--muted);
+  text-align: right;
+  padding-right: 8px;
+}
+
+.trace-table td.trace-num { padding-top: 9px; }
+
+.trace-table td.trace-shape {
+  min-width: 7em;
+  max-width: 14em;
+  padding-top: 8px;
+  font-family: "Courier New", Cousine, "Liberation Mono", Courier, monospace;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.trace-table tr.current td {
+  background: #fff3c4;
+}
+
+.trace-var-head { display: flex; gap: 2px; align-items: center; }
+
+.trace-var-name {
+  width: 100%;
+  min-width: 4em;
+  padding: 3px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-family: "Courier New", Cousine, "Liberation Mono", Courier, monospace;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.trace-var-head .test-delete { margin-top: 0; flex: none; }
+
+.trace-cell {
+  min-width: 4em;
+  font-family: "Courier New", Cousine, "Liberation Mono", Courier, monospace;
+}
+
+#overlay .trace-box {
+  fill: none;
+  stroke: #f08c00;
+}
+
+#overlay .trace-arrow {
+  fill: none;
+  stroke: #f08c00;
+  stroke-opacity: 0.55;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+body.demo .panel-tabs button { font-size: 18px; }
+body.demo .trace-intro, body.demo .trace-status { font-size: 17px; }
+body.demo .trace-table th, body.demo .trace-table td.trace-shape { font-size: 18px; }
+body.demo .trace-var-name { font-size: 18px; }
+
 @media (max-width: 900px) {
   main {
     grid-template-columns: auto 1fr;

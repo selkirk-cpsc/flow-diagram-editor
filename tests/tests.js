@@ -7,6 +7,7 @@ import * as M from '../js/model.js';
 import { buildScene, labelBox } from '../js/render.js';
 import { dragBend, dragSegment } from '../js/routing.js';
 import { History } from '../js/history.js';
+import { findStart, nextStep, shapeLabel } from '../js/trace.js';
 import { AUTOSAVE_KEY, loadDraft, saveDraft } from '../js/autosave.js';
 import { emptyTests, layoutTestTable } from '../js/testplan.js';
 import { exportPDF, exportPNG, exportSVG, readDiagramFile } from '../js/export.js';
@@ -494,6 +495,33 @@ await test('autosave ignores broken data and reports a full browser', () => {
   store.setItem(AUTOSAVE_KEY, JSON.stringify({ diagram: '{"format":"other"}' }));
   assert(loadDraft(store) === null, 'not a diagram');
   assert(saveDraft(fakeStorage({ full: true }), { json: '{}', fileBase: 'x', dirty: false }) === false);
+});
+
+await test('trace starts at the Start oval and follows the arrows', () => {
+  const d = whileLoop();
+  const start = findStart(d);
+  assert(M.findShape(d, start).text === 'Start', 'starts at Start');
+  const step1 = nextStep(d, start);
+  assert(step1.kind === 'next' && M.findShape(d, step1.arrow.to).text === 'i = 0');
+  const cond = d.shapes.find((s) => s.type === 'decision');
+  const choice = nextStep(d, cond.id);
+  assert(choice.kind === 'decision', 'decision asks True / False');
+  assert(M.findShape(d, choice.true.to).text === 'Print i', 'True goes into the loop');
+  assert(M.findShape(d, choice.false.to).text === 'Stop', 'False goes to Stop');
+  const stop = d.shapes.find((s) => s.text === 'Stop');
+  assert(nextStep(d, stop.id).kind === 'end', 'Stop is the end');
+  const inc = d.shapes.find((s) => s.text === 'i = i + 1');
+  assert(nextStep(d, inc.id).arrow.to === cond.id, 'loop back to the decision');
+});
+
+await test('trace start without a Start oval, and shape labels on one line', () => {
+  const d = M.emptyDiagram();
+  assert(findStart(d) === null, 'empty diagram');
+  const a = M.addShape(d, 'process', 0, 0, 'x = 1');
+  const b = M.addShape(d, 'io', 0, 100, 'Print x');
+  M.addArrow(d, a.id, b.id);
+  assert(findStart(d) === a.id, 'first shape with no arrow in');
+  assert(shapeLabel({ text: 'Print\n  "x is", x' }) === 'Print "x is", x');
 });
 
 await test('loading rejects files that are not diagrams', () => {

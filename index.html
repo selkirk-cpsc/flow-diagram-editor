@@ -30,6 +30,8 @@
     </div>
     <button id="btn-demo" class="toggle demo-button" aria-pressed="false"
             title="Big, bold drawing and text for a projector">Demo mode</button>
+    <button id="btn-trace" class="toggle" aria-pressed="false" aria-controls="test-panel"
+            title="Step through the diagram, one shape at a time">Trace</button>
     <button id="btn-tests" class="toggle tests-button" aria-pressed="false" aria-controls="test-panel"
             title="Show or hide the test plan">Test plan</button>
     <button id="btn-help" title="How to use the editor (?)">Help</button>
@@ -61,10 +63,14 @@
       </svg>
       <textarea id="text-editor" spellcheck="false" autocomplete="off" hidden></textarea>
     </div>
-    <aside class="test-panel" id="test-panel" aria-labelledby="test-title" hidden>
-      <div class="test-resizer" id="test-resizer" title="Drag to make the test plan wider or narrower"></div>
+    <aside class="test-panel" id="test-panel" aria-label="Test plan and trace" hidden>
+      <div class="test-resizer" id="test-resizer" title="Drag to make this panel wider or narrower"></div>
       <div class="test-inner">
-        <h2 class="panel-title" id="test-title">Test plan</h2>
+        <div class="panel-tabs" role="tablist" aria-label="Panel">
+          <button role="tab" id="tab-btn-tests" aria-controls="tab-tests" aria-selected="true">Test plan</button>
+          <button role="tab" id="tab-btn-trace" aria-controls="tab-trace" aria-selected="false">Trace</button>
+        </div>
+        <section id="tab-tests" role="tabpanel" aria-labelledby="tab-btn-tests">
         <table class="test-table">
           <thead>
             <tr>
@@ -78,6 +84,26 @@
           <tbody id="test-rows"></tbody>
         </table>
         <button id="btn-add-test">Add test</button>
+        </section>
+        <section id="tab-trace" role="tabpanel" aria-labelledby="tab-btn-trace" hidden>
+          <p class="trace-intro" id="trace-intro">Step through the diagram one shape at a time.
+            You choose True or False at each decision, and you type the values.</p>
+          <div class="trace-controls">
+            <button id="trace-start" class="primary">Start</button>
+            <button id="trace-back" title="Go back one step (Page Up)">Back</button>
+            <button id="trace-next" title="Follow the arrow to the next shape (Page Down)">Next</button>
+            <button id="trace-true" class="trace-choice" title="Follow the True arrow (T)">True</button>
+            <button id="trace-false" class="trace-choice" title="Follow the False arrow (F)">False</button>
+          </div>
+          <p class="trace-status" id="trace-status" aria-live="polite"></p>
+          <div class="trace-scroll">
+            <table class="trace-table">
+              <thead><tr id="trace-head"></tr></thead>
+              <tbody id="trace-rows"></tbody>
+            </table>
+          </div>
+          <button id="trace-add-var">Add variable</button>
+        </section>
       </div>
     </aside>
   </main>
@@ -188,6 +214,19 @@
         <li><b>Export PDF</b> or <b>Export PNG</b> makes a file to upload to Moodle.
           Use the file name your assignment asks for.</li>
         <li>You can open an exported PDF, PNG or SVG in the editor again to keep working on it.</li>
+      </ul>
+
+      <h3>Trace</h3>
+      <ul>
+        <li>Click <b>Trace</b> (top right), then <b>Start</b>. The Start oval is highlighted.</li>
+        <li><b>Next</b> follows the arrow to the next shape. At a decision, choose <b>True</b> or <b>False</b>.
+          <b>Back</b> goes back one step.</li>
+        <li><b>Add variable</b> adds a column. Type each variable's value, and what is printed, in each row.
+          The editor does not work out the values: you do.</li>
+        <li>A grey <b>?</b> means the variable has no value yet (in C it holds garbage; in Python it
+          does not exist yet). Leave a box empty when the value has not changed.</li>
+        <li>Keys: <kbd>Page Down</kbd> next, <kbd>Page Up</kbd> back, <kbd>T</kbd> True, <kbd>F</kbd> False.
+          A presentation clicker works too.</li>
       </ul>
 
       <h3>Demo mode</h3>

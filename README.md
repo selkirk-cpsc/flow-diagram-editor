@@ -45,6 +45,11 @@ boundary and a green function block.
   Ctrl+D copies it (Ctrl+C / Ctrl+V also work; a loop body is copied with
   its contents); Ctrl+S saves, Ctrl+O opens; + and − zoom. The Help
   window lists them all.
+- **Trace**: click **Trace** to step through the diagram one shape at a
+  time (Page Down / Page Up, or a presentation clicker). The current
+  shape is highlighted; at a decision the presenter chooses True or False
+  (T / F). Add a column per variable and type the values in the trace
+  table: the editor never works them out. The trace is not saved.
 - **Demo mode**: for a projector. The diagram fills the screen with
   thicker lines, stronger colours and bold text, and the buttons, hint
   bar and test plan use larger text. Exports are not changed.
@@ -91,6 +96,7 @@ The page runs the tests and shows pass/fail for each one.
 | `js/routing.js` | Right-angle arrow routing |
 | `js/testplan.js` | Test plan helpers and the table drawn under exports |
 | `js/history.js` | Undo / redo history |
+| `js/trace.js` | Trace mode: where a trace starts and where each step goes |
 | `js/autosave.js` | Keeps the diagram in the browser between visits |
 | `js/render.js` | Draws a diagram as SVG |
 | `js/pdf.js` | PDF writer (no library needed) with the diagram attached |

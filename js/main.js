@@ -9,6 +9,7 @@ import { dragBend, dragSegment } from './routing.js';
 import { History } from './history.js';
 import { loadDraft, saveDraft } from './autosave.js';
 import { FIELDS, HEADERS, filledTests } from './testplan.js';
+import { findStart, nextStep, shapeLabel } from './trace.js';
 import { exportPDF, exportPNG, exportSVG, readDiagramFile } from './export.js';
 
 const PALETTE = ['startstop', 'process', 'io', 'decision', 'loopbody', 'function'];
@@ -34,6 +35,11 @@ const state = {
   guides: [],
   snapGrid: false,      // "Snap to grid" button
   demo: false,          // "Demo mode" button: projector display
+  panel: null,          // right-hand panel: null (closed), 'tests' or 'trace'
+  // Trace mode: the steps so far, each { shape, via (arrow id), values
+  // (one per variable), output }, and the variables' names. `view` is a
+  // step clicked in the table to look at it again.
+  trace: { steps: [], vars: [], view: null },
   view: { x: 0, y: 0, zoom: 1.5 },
   dirty: false,
   fileBase: 'diagram',
@@ -149,6 +155,7 @@ const history = new History();
 // or every key typed), so one undo takes back one whole action.
 function record() {
   if (history.record(M.toJSON(state.diagram))) state.dirty = true;
+  if (state.panel === 'trace') renderTrace();
   updateToolbar();
   autosaveSoon();
 }
@@ -196,6 +203,7 @@ function undoRedo(redo) {
   state.dirty = true;
   render();
   renderTests();
+  if (state.panel === 'trace') renderTrace();
   autosaveSoon();
 }
 
@@ -239,6 +247,26 @@ function renderOverlay() {
         class: 'sel-arrow', points: a.points.map((p) => `${p.x},${p.y}`).join(' '), 'stroke-width': 8 / z,
       }, overlay);
       bendHandles(a.points, z);
+    }
+  }
+
+  // Trace mode: the current shape, and the arrow taken to reach it.
+  const step = traceHighlight();
+  if (step) {
+    const via = step.via && sceneArrow(step.via);
+    if (via) {
+      el('polyline', {
+        class: 'trace-arrow', points: via.points.map((p) => `${p.x},${p.y}`).join(' '), 'stroke-width': 7 / z,
+      }, overlay);
+    }
+    const g = state.scene.geo.get(step.shape);
+    if (g) {
+      const b = g.box;
+      const pad = 6 / z;
+      el('rect', {
+        class: 'trace-box', x: b.left - pad, y: b.top - pad, rx: 6 / z,
+        width: b.right - b.left + 2 * pad, height: b.bottom - b.top + 2 * pad, 'stroke-width': 4 / z,
+      }, overlay);
     }
   }
 
@@ -382,11 +410,23 @@ function updateToolbar() {
   let hint;
   let keys;
   const inTestPlan = document.activeElement?.closest?.('#test-rows textarea');
+  const inTrace = document.activeElement?.closest?.('#tab-trace textarea, #tab-trace input');
+  const tracing = state.panel === 'trace' && state.trace.steps.length > 0;
+  const traceNextKind = tracing ? nextStep(state.diagram, state.trace.steps.at(-1).shape).kind : null;
+  const atDecision = traceNextKind === 'decision';
   if (state.editing) {
     hint = state.editing.kind === 'shape' ? 'Type the text.' : 'Type the label.';
     keys = state.editing.kind === 'shape'
       ? [['Shift+Enter', 'new line'], ['Enter', 'done'], ['Esc', 'cancel']]
       : [['Enter', 'done'], ['Esc', 'cancel']];
+  } else if (inTrace) {
+    hint = 'Type the value at this step. Leave it empty if it did not change. A grey ? means no value yet.';
+    keys = [['Tab', 'next box'], ['Shift+Tab', 'back']];
+  } else if (tracing && !sel) {
+    hint = atDecision ? 'Is the condition True or False?' : 'The highlighted shape is the current step.';
+    if (atDecision) keys = [['T', 'True'], ['F', 'False'], ['PgUp', 'back']];
+    else if (traceNextKind === 'end') keys = [['PgUp', 'back']];
+    else keys = [['PgDn', 'next'], ['PgUp', 'back']];
   } else if (inTestPlan) {
     hint = 'Write the test. Write the output exactly as the program prints it.';
     keys = [['Tab', 'next box'], ['Shift+Tab', 'back'], ['Enter', 'new line']];
@@ -1173,6 +1213,7 @@ async function openFile(file) {
     state.fileBase = file.name.replace(/\.[^.]*$/, '') || 'diagram';
     render();
     renderTests();
+    resetTrace();
     fitView();
     autosaveSoon();
   } catch (err) {
@@ -1192,6 +1233,7 @@ function newDiagram() {
   state.fileBase = 'diagram';
   render();
   renderTests();
+  resetTrace();
   fitView();
   autosaveSoon();
 }
@@ -1247,7 +1289,7 @@ function setDemo(on) {
   $('btn-demo').classList.toggle('on', on);
   try { localStorage.setItem('fde.demo', on ? '1' : '0'); } catch { /* private mode */ }
   render();
-  if (!testPanel.hidden) testRows.querySelectorAll('textarea').forEach(grow);
+  if (state.panel === 'tests') testRows.querySelectorAll('textarea').forEach(grow);
   fitView();
 }
 
@@ -1285,6 +1327,14 @@ document.addEventListener('keydown', (e) => {
   } else if (ctrl && key === 'o') {
     e.preventDefault();
     $('file-input').click();
+  } else if (state.panel === 'trace' && !ctrl && ['PageDown', 'PageUp'].includes(e.key)) {
+    // A presentation clicker sends Page Down / Page Up.
+    e.preventDefault();
+    if (e.key === 'PageDown') traceNext();
+    else traceBack();
+  } else if (state.panel === 'trace' && !ctrl && (key === 't' || key === 'f') && state.trace.steps.length) {
+    e.preventDefault();
+    traceChoose(key === 't');
   } else if (e.target.closest?.('#test-panel')) {
     // On the test plan's buttons, keys are not for the diagram.
   } else if (ctrl && key === 'c') {
@@ -1388,7 +1438,7 @@ function renderTests() {
     tr.append(del);
     testRows.append(tr);
   });
-  if (!testPanel.hidden) testRows.querySelectorAll('textarea').forEach(grow);
+  if (state.panel === 'tests') testRows.querySelectorAll('textarea').forEach(grow);
 }
 
 testRows.addEventListener('input', (e) => {
@@ -1425,12 +1475,24 @@ $('btn-add-test').addEventListener('click', () => {
   boxes[boxes.length - 3]?.focus();
 });
 
-function setTestPanel(open) {
-  testPanel.hidden = !open;
-  $('btn-tests').setAttribute('aria-pressed', String(open));
-  $('btn-tests').classList.toggle('on', open);
-  try { localStorage.setItem('fde.testPanelOpen', open ? '1' : '0'); } catch { /* private mode */ }
-  if (open) testRows.querySelectorAll('textarea').forEach(grow);
+// Opens the right-hand panel on a tab ('tests' or 'trace'), or closes
+// it (null). The panel takes its own space, so it never covers the
+// diagram. Remembered in this browser.
+function setPanel(tab) {
+  state.panel = tab;
+  testPanel.hidden = !tab;
+  for (const [name, button, section] of [['tests', 'btn-tests', 'tab-tests'], ['trace', 'btn-trace', 'tab-trace']]) {
+    const on = tab === name;
+    $(button).setAttribute('aria-pressed', String(on));
+    $(button).classList.toggle('on', on);
+    $(`tab-btn-${name}`).setAttribute('aria-selected', String(on || (!tab && name === 'tests')));
+    $(section).hidden = !(on || (!tab && name === 'tests'));
+  }
+  try { localStorage.setItem('fde.panel', tab ?? ''); } catch { /* private mode */ }
+  if (tab === 'tests') testRows.querySelectorAll('textarea').forEach(grow);
+  if (tab === 'trace') renderTrace();
+  renderOverlay();
+  updateToolbar();
 }
 
 function setTestWidth(w) {
@@ -1439,7 +1501,10 @@ function setTestWidth(w) {
   return width;
 }
 
-$('btn-tests').addEventListener('click', () => setTestPanel(testPanel.hidden));
+$('btn-tests').addEventListener('click', () => setPanel(state.panel === 'tests' ? null : 'tests'));
+$('btn-trace').addEventListener('click', () => setPanel(state.panel === 'trace' ? null : 'trace'));
+$('tab-btn-tests').addEventListener('click', () => setPanel('tests'));
+$('tab-btn-trace').addEventListener('click', () => setPanel('trace'));
 
 // Drag the panel's left edge to resize it.
 const resizer = $('test-resizer');
@@ -1467,16 +1532,237 @@ resizer.addEventListener('pointerdown', (e) => {
 new ResizeObserver(() => applyView()).observe(wrap);
 
 function initTestPanel() {
-  let open = false;
+  let tab = null;
   let width = TEST_W.initial;
   try {
-    open = localStorage.getItem('fde.testPanelOpen') === '1';
+    tab = localStorage.getItem('fde.panel');
+    if (tab === null) tab = localStorage.getItem('fde.testPanelOpen') === '1' ? 'tests' : null;   // older setting
     width = Number(localStorage.getItem('fde.testPanelWidth')) || TEST_W.initial;
   } catch { /* private mode */ }
   setTestWidth(width);
   renderTests();
-  setTestPanel(open);
+  setPanel(tab === 'tests' || tab === 'trace' ? tab : null);
 }
+
+// ---------------------------------------------------------------- trace mode
+
+const trace = state.trace;
+const traceRows = $('trace-rows');
+
+const currentStep = () => trace.steps[trace.steps.length - 1] ?? null;
+
+// The shape (and the arrow taken to reach it) to highlight: the step
+// clicked in the table, or else the latest step.
+function traceHighlight() {
+  if (state.panel !== 'trace' || !trace.steps.length) return null;
+  return trace.steps[trace.view ?? trace.steps.length - 1];
+}
+
+// A new or opened diagram starts with no trace.
+function resetTrace() {
+  Object.assign(state.trace, { steps: [], vars: [], view: null });
+  if (state.panel === 'trace') renderTrace();
+  renderOverlay();
+}
+
+function traceStart() {
+  commitEdit();
+  const start = findStart(state.diagram);
+  if (!start) {
+    toast('Add a Start oval with an arrow out of it first.');
+    return;
+  }
+  trace.steps = [{ shape: start, via: null, values: trace.vars.map(() => ''), output: '' }];
+  trace.view = null;
+  afterTraceStep();
+}
+
+function traceGo(arrow) {
+  if (!arrow) return;
+  trace.steps.push({ shape: arrow.to, via: arrow.id, values: trace.vars.map(() => ''), output: '' });
+  trace.view = null;
+  afterTraceStep();
+}
+
+function traceNext() {
+  const step = currentStep();
+  if (!step) return traceStart();
+  const next = nextStep(state.diagram, step.shape);
+  if (next.kind === 'next') traceGo(next.arrow);
+}
+
+function traceChoose(value) {
+  const step = currentStep();
+  if (!step) return;
+  const next = nextStep(state.diagram, step.shape);
+  if (next.kind !== 'decision') return;
+  const arrow = value ? next.true : next.false;
+  if (!arrow) toast(`This decision has no ${value ? 'True' : 'False'} arrow.`);
+  traceGo(arrow);
+}
+
+function traceBack() {
+  if (trace.steps.length <= 1) return;
+  trace.steps.pop();
+  trace.view = null;
+  afterTraceStep();
+}
+
+function afterTraceStep() {
+  renderTrace();
+  renderOverlay();
+  updateToolbar();
+  const step = traceHighlight();
+  const g = step && state.scene.geo.get(step.shape);
+  if (g) ensureVisible(g.box);
+  // Show the newest row.
+  traceRows.lastElementChild?.scrollIntoView({ block: 'nearest' });
+}
+
+// Steps whose shape was deleted end the trace there.
+function checkTrace() {
+  const cut = trace.steps.findIndex((st) => !M.findShape(state.diagram, st.shape));
+  if (cut >= 0) {
+    trace.steps.length = cut;
+    trace.view = null;
+  }
+}
+
+function renderTrace() {
+  checkTrace();
+  const step = currentStep();
+  const next = step ? nextStep(state.diagram, step.shape) : null;
+  const decision = next?.kind === 'decision';
+
+  $('trace-start').textContent = step ? 'Start again' : 'Start';
+  $('trace-start').classList.toggle('primary', !step);
+  $('trace-back').disabled = trace.steps.length <= 1;
+  $('trace-next').hidden = decision;
+  $('trace-next').disabled = !step || next.kind !== 'next';
+  $('trace-true').hidden = !decision;
+  $('trace-false').hidden = !decision;
+  let status = '';
+  if (!step) status = 'Click Start to begin at the Start oval.';
+  else if (decision) status = 'Is the condition True or False?';
+  else if (next.kind === 'end') status = 'This is the end of the diagram.';
+  $('trace-status').textContent = status;
+
+  // Header: Step, Shape, one column per variable (its name can be
+  // typed), Output.
+  const head = $('trace-head');
+  head.replaceChildren();
+  const th = (text, cls) => {
+    const cell = document.createElement('th');
+    cell.scope = 'col';
+    if (cls) cell.className = cls;
+    if (text) cell.textContent = text;
+    head.append(cell);
+    return cell;
+  };
+  th('Step', 'trace-num');
+  th('Shape', 'trace-shape');
+  trace.vars.forEach((name, i) => {
+    const cell = th('', 'trace-var');
+    const wrapEl = document.createElement('div');
+    wrapEl.className = 'trace-var-head';
+    const input = document.createElement('input');
+    input.className = 'trace-var-name';
+    input.value = name;
+    input.placeholder = 'name';
+    input.spellcheck = false;
+    input.setAttribute('aria-label', `Variable ${i + 1} name`);
+    input.addEventListener('input', () => { trace.vars[i] = input.value; });
+    const del = document.createElement('button');
+    del.className = 'test-delete';
+    del.textContent = '×';
+    del.title = 'Remove this variable';
+    del.setAttribute('aria-label', `Remove variable ${name || i + 1}`);
+    del.tabIndex = -1;
+    del.addEventListener('click', () => {
+      trace.vars.splice(i, 1);
+      for (const st of trace.steps) st.values.splice(i, 1);
+      renderTrace();
+    });
+    wrapEl.append(input, del);
+    cell.append(wrapEl);
+  });
+  th('Output', 'trace-out');
+
+  traceRows.replaceChildren();
+  const highlighted = trace.view ?? trace.steps.length - 1;
+  trace.steps.forEach((st, r) => {
+    const tr = document.createElement('tr');
+    tr.className = r === highlighted ? 'current' : '';
+    tr.dataset.step = r;
+    const num = document.createElement('td');
+    num.className = 'trace-num';
+    num.textContent = r + 1;
+    const shapeCell = document.createElement('td');
+    shapeCell.className = 'trace-shape';
+    shapeCell.textContent = shapeLabel(M.findShape(state.diagram, st.shape));
+    if (st.via) {
+      const label = M.findArrow(state.diagram, st.via)?.label;
+      if (label === 'True' || label === 'False') shapeCell.title = `Reached by the ${label} arrow`;
+    }
+    tr.append(num, shapeCell);
+    const box = (value, onInput, cls, aria) => {
+      const td = document.createElement('td');
+      const ta = document.createElement('textarea');
+      ta.className = `test-cell ${cls}`;
+      ta.rows = 1;
+      ta.spellcheck = false;
+      ta.value = value;
+      ta.setAttribute('aria-label', aria);
+      ta.addEventListener('input', () => { onInput(ta.value); grow(ta); });
+      td.append(ta);
+      tr.append(td);
+      return ta;
+    };
+    trace.vars.forEach((name, i) => {
+      const ta = box(st.values[i] ?? '', (v) => { st.values[i] = v; tracePlaceholders(i); },
+        'trace-cell', `Step ${r + 1}, ${name || 'variable ' + (i + 1)}`);
+      ta.dataset.var = i;
+    });
+    box(st.output, (v) => { st.output = v; }, 'trace-cell', `Step ${r + 1}, output`);
+    traceRows.append(tr);
+  });
+  trace.vars.forEach((_, i) => tracePlaceholders(i));
+  traceRows.querySelectorAll('textarea').forEach(grow);
+}
+
+// A grey "?" in a variable's empty boxes above the first value typed for
+// it: the variable has no value yet (garbage in C; in Python it does not
+// exist yet). Below that, an empty box means "unchanged". Only a hint:
+// nothing is stored.
+function tracePlaceholders(i) {
+  const boxes = [...traceRows.querySelectorAll(`textarea[data-var="${i}"]`)];
+  const first = trace.steps.findIndex((st) => String(st.values[i] ?? '').trim() !== '');
+  boxes.forEach((b, r) => { b.placeholder = first === -1 || r < first ? '?' : ''; });
+}
+
+// Clicking a row (not a box in it) highlights that step's shape again.
+traceRows.addEventListener('click', (e) => {
+  if (e.target.closest('textarea')) return;
+  const tr = e.target.closest('tr[data-step]');
+  if (!tr) return;
+  const r = Number(tr.dataset.step);
+  trace.view = r === trace.steps.length - 1 ? null : r;
+  renderTrace();
+  renderOverlay();
+});
+
+$('trace-start').addEventListener('click', traceStart);
+$('trace-next').addEventListener('click', traceNext);
+$('trace-back').addEventListener('click', traceBack);
+$('trace-true').addEventListener('click', () => traceChoose(true));
+$('trace-false').addEventListener('click', () => traceChoose(false));
+$('trace-add-var').addEventListener('click', () => {
+  trace.vars.push('');
+  for (const st of trace.steps) st.values.push('');
+  renderTrace();
+  const names = $('trace-head').querySelectorAll('.trace-var-name');
+  names[names.length - 1]?.focus();
+});
 
 // ---------------------------------------------------------------- start
 
