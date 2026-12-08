@@ -10,7 +10,7 @@ import { History } from './history.js';
 import { loadDraft, saveDraft } from './autosave.js';
 import { FIELDS, HEADERS, filledTests } from './testplan.js';
 import { findStart, nextStep, shapeLabel } from './trace.js';
-import { exportPDF, exportPNG, exportSVG, readDiagramFile } from './export.js';
+import { exportPDF, exportPNG, exportSVG, exportTikZ, readDiagramFile } from './export.js';
 
 const PALETTE = ['startstop', 'process', 'io', 'decision', 'loopbody', 'function'];
 const SNAP = 6;              // screen px: snap centres that are this close
@@ -1176,16 +1176,18 @@ async function saveJSON() {
 async function exportAs(kind) {
   commitEdit();
   if (!needShapes()) return;
-  const ext = '.' + kind;
-  const tests = kind !== 'svg' && filledTests(state.diagram.tests).length > 0;
-  const name = await askFileName(`Export ${kind.toUpperCase()}`, ext, REOPEN_NOTE, { tests });
+  const ext = kind === 'tikz' ? '.tex' : '.' + kind;
+  const tests = (kind === 'pdf' || kind === 'png') && filledTests(state.diagram.tests).length > 0;
+  const title = kind === 'tikz' ? 'Export TikZ' : `Export ${kind.toUpperCase()}`;
+  const name = await askFileName(title, ext, REOPEN_NOTE, { tests });
   if (!name) return;
   const testPlan = tests && $('name-tests').checked;
   try {
     let blob;
     if (kind === 'pdf') blob = exportPDF(state.diagram, state.fileBase, { testPlan });
     else if (kind === 'png') blob = await exportPNG(state.diagram, { testPlan });
-    else blob = new Blob([exportSVG(state.diagram).text], { type: 'image/svg+xml' });
+    else if (kind === 'svg') blob = new Blob([exportSVG(state.diagram).text], { type: 'image/svg+xml' });
+    else blob = new Blob([exportTikZ(state.diagram)], { type: 'application/x-tex' });
     download(blob, name);
     state.dirty = false;
     autosaveSoon();
@@ -1269,6 +1271,7 @@ $('btn-save').addEventListener('click', saveJSON);
 $('btn-pdf').addEventListener('click', () => exportAs('pdf'));
 $('btn-png').addEventListener('click', () => exportAs('png'));
 $('btn-svg').addEventListener('click', () => exportAs('svg'));
+$('btn-tikz').addEventListener('click', () => exportAs('tikz'));
 $('btn-edit').addEventListener('click', () => state.selected && startEdit(state.selected.kind, state.selected.id));
 $('btn-swap').addEventListener('click', swapSelected);
 $('btn-auto').addEventListener('click', autoRouteSelected);

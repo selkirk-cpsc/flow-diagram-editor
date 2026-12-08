@@ -61,7 +61,9 @@ boundary and a green function block.
   work, and come back the next time the editor opens in that browser.
   **New** starts a fresh one.
 - **Save… / Open…**: save a `.json` file and open it again later.
-- **Export PDF / PNG / SVG**: the student types the file name. Every
+- **Export PDF / PNG / SVG / TikZ**: the student types the file name. TikZ
+  makes a `.tex` file using the course's TikZ styles; it compiles on its
+  own, and its `tikzpicture` can be pasted into a handout. Every
   export also stores the diagram inside the file, so **Open…** can load
   an exported PDF, PNG or SVG back into the editor.
 
@@ -100,5 +102,6 @@ The page runs the tests and shows pass/fail for each one.
 | `js/autosave.js` | Keeps the diagram in the browser between visits |
 | `js/render.js` | Draws a diagram as SVG |
 | `js/pdf.js` | PDF writer (no library needed) with the diagram attached |
+| `js/tikz.js` | TikZ export using the course styles |
 | `js/png.js` | Stores the diagram inside PNG files |
 | `js/export.js` | Export to SVG / PNG / PDF and reading them back |

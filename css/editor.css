@@ -47,6 +47,12 @@ body {
   gap: 4px;
 }
 
+.group-label {
+  font-size: 13px;
+  color: var(--muted);
+  margin-right: 2px;
+}
+
 button {
   font: inherit;
   font-size: 14px;

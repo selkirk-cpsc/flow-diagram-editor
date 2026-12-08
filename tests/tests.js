@@ -10,7 +10,8 @@ import { History } from '../js/history.js';
 import { findStart, nextStep, shapeLabel } from '../js/trace.js';
 import { AUTOSAVE_KEY, loadDraft, saveDraft } from '../js/autosave.js';
 import { emptyTests, layoutTestTable } from '../js/testplan.js';
-import { exportPDF, exportPNG, exportSVG, readDiagramFile } from '../js/export.js';
+import { exportPDF, exportPNG, exportSVG, exportTikZ, readDiagramFile } from '../js/export.js';
+import { texEscape } from '../js/tikz.js';
 import { extractJSONFromPDF, pdfString } from '../js/pdf.js';
 import { extractJSONFromPNG } from '../js/png.js';
 
@@ -579,6 +580,26 @@ await test('SVG export contains the diagram JSON', async () => {
   const back = await readDiagramFile(new File([svg], 'x.svg'));
   assert(M.toJSON(back) === json);
   document.getElementById('sample-svg').textContent = svg;
+});
+
+await test('TikZ export uses the course styles and reopens in the editor', async () => {
+  const d = whileLoop();
+  const tex = exportTikZ(d);
+  for (const style of ['startstop', 'process', 'io', 'decision', 'arrow', 'loopbody', 'function']) {
+    assert(tex.includes(`\\tikzstyle{${style}}`), `defines ${style}`);
+  }
+  assert(tex.includes('\\begin{tikzpicture}') && tex.includes('\\documentclass'), 'compiles on its own');
+  assert((tex.match(/\\node \(s\d+\)/g) || []).length === d.shapes.length, 'one node per shape');
+  assert((tex.match(/\\draw \[arrow\]/g) || []).length === d.arrows.length, 'one draw per arrow');
+  assert(tex.includes('{True}') && tex.includes('{False}') && tex.includes('{loop back}'), 'arrow labels');
+  assert(tex.includes('\\node (s1) [startstop] at (0,0) {Start};'), 'node in cm, y up');
+  const back = await readDiagramFile(new File([tex], 'x.tex'));
+  assert(M.toJSON(back) === M.toJSON(d), 'reopens the same diagram');
+});
+
+await test('TikZ export escapes LaTeX special characters', () => {
+  assert(texEscape('printf("%d\\n", x_1);') === 'printf("\\%d\\textbackslash{}n", x\\_1);');
+  assert(texEscape('a & b # {c} $ ^ ~') === 'a \\& b \\# \\{c\\} \\$ \\^{} \\textasciitilde{}');
 });
 
 await test('opening a non-diagram file gives a clear message', async () => {

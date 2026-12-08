@@ -15,10 +15,12 @@
       <button id="btn-open" title="Open a diagram (.json, or a PDF / PNG / SVG made by this editor)">Open…</button>
       <button id="btn-save" title="Save the diagram as a .json file you can open again">Save…</button>
     </div>
-    <div class="group" role="group" aria-label="Export">
-      <button id="btn-pdf" title="Export as a PDF file">Export PDF</button>
-      <button id="btn-png" title="Export as a PNG image">Export PNG</button>
-      <button id="btn-svg" title="Export as an SVG image">Export SVG</button>
+    <div class="group" role="group" aria-labelledby="export-label">
+      <span class="group-label" id="export-label">Export</span>
+      <button id="btn-pdf" title="Export as a PDF file (to hand in)">PDF</button>
+      <button id="btn-png" title="Export as a PNG image">PNG</button>
+      <button id="btn-svg" title="Export as an SVG image">SVG</button>
+      <button id="btn-tikz" title="Export as TikZ, for a LaTeX document">TikZ</button>
     </div>
     <div class="group zoom" role="group" aria-label="Zoom">
       <button id="btn-zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
@@ -211,9 +213,10 @@
           diagram is back when you open the editor again on the same computer.</li>
         <li>College computers may clear this when you log out, so click <b>Save…</b> to keep
           your diagram as a <code>.json</code> file. <b>Open…</b> opens it again.</li>
-        <li><b>Export PDF</b> or <b>Export PNG</b> makes a file to upload to Moodle.
+        <li><b>Export PDF</b> (or <b>PNG</b>) makes a file to upload to Moodle.
           Use the file name your assignment asks for.</li>
-        <li>You can open an exported PDF, PNG or SVG in the editor again to keep working on it.</li>
+        <li>You can open an exported PDF, PNG, SVG or TikZ file in the editor again to keep working on it.</li>
+        <li><b>TikZ</b> makes a <code>.tex</code> file for LaTeX documents.</li>
       </ul>
 
       <h3>Trace</h3>
@@ -258,6 +261,6 @@
   </dialog>
 
   <input type="file" id="file-input" hidden
-         accept=".json,.pdf,.png,.svg,application/json,application/pdf,image/png,image/svg+xml">
+         accept=".json,.pdf,.png,.svg,.tex,application/json,application/pdf,image/png,image/svg+xml">
 </body>
 </html>

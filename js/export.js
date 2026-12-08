@@ -7,6 +7,7 @@ import { SVG_NS, buildScene, drawScene, drawTestTable, el, sceneBounds } from '.
 import { layoutTestTable } from './testplan.js';
 import { buildPDF, extractJSONFromPDF } from './pdf.js';
 import { addPNGMetadata, extractJSONFromPNG } from './png.js';
+import { exportTikZ as buildTikZ, extractJSONFromTikZ } from './tikz.js';
 
 const MARGIN = 0.3 * CM;
 const PNG_DPI = 300;
@@ -97,6 +98,11 @@ export function exportPDF(diagram, title, { testPlan = true } = {}) {
   return new Blob([bytes], { type: 'application/pdf' });
 }
 
+// The diagram as a .tex file (diagram only, like SVG).
+export function exportTikZ(diagram) {
+  return buildTikZ(diagram, toJSON(diagram));
+}
+
 function extractJSONFromSVG(text) {
   const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
   return doc.getElementById(METADATA_ID)?.textContent ?? null;
@@ -114,7 +120,9 @@ export async function readDiagramFile(file) {
     json = extractJSONFromPNG(bytes);
   } else {
     const text = new TextDecoder().decode(bytes);
-    json = /^\s*</.test(text) ? extractJSONFromSVG(text) : text;
+    if (/^\s*</.test(text)) json = extractJSONFromSVG(text);
+    else if (/^\s*[%\\]/.test(text)) json = extractJSONFromTikZ(text);
+    else json = text;
   }
   if (json === null) {
     throw new Error('This file has no diagram inside it. Only files exported from this editor can be opened.');
