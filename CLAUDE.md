@@ -62,8 +62,9 @@ So, in the editor:
 - All text in shapes is **monospace**.
 - Decision diamonds have exactly two outgoing arrows, labelled
   **True** and **False**.
-- **Loop-back arrows** run from the bottom/side of the loop body back up
-  to the decision diamond. They must route cleanly around shapes with
+- **Loop-back arrows** run from the last shape in the loop body back up
+  to the decision diamond. Arrows never start or end on the loop body
+  itself (it has no connection points); they cross its dashed border. They must route cleanly around shapes with
   right-angle bends, as in the TikZ `-- ++(-2.4,0) |-` paths, never cut
   diagonally across the diagram.
 - Arrow labels (True / False / "loop back") sit beside the arrow.

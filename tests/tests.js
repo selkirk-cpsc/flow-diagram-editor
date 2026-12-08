@@ -31,8 +31,8 @@ function assert(cond, msg = 'assertion failed') {
 const near = (a, b, tol = 0.5) => Math.abs(a - b) <= tol;
 
 // A while loop, as drawn in the course: a dashed loop body around the
-// body's shapes, and a loop-back arrow from the loop body around to the
-// decision.
+// body's shapes, and a loop-back arrow from the last shape in the body
+// around to the decision.
 export function whileLoop() {
   const d = M.emptyDiagram();
   const start = M.addShape(d, 'startstop', 0, 0, 'Start');
@@ -47,7 +47,7 @@ export function whileLoop() {
   M.addArrow(d, init.id, cond.id);
   M.addArrow(d, cond.id, print.id);   // True
   M.addArrow(d, print.id, inc.id);
-  const back = M.addArrow(d, body.id, cond.id);
+  const back = M.addArrow(d, inc.id, cond.id);
   back.label = 'loop back';
   M.addArrow(d, cond.id, stop.id);    // False
   return d;
@@ -134,6 +134,14 @@ await test('arrows to itself or duplicates are refused', () => {
   assert(M.arrowProblem(d, a.id, a.id));
   M.addArrow(d, a.id, b.id);
   assert(M.arrowProblem(d, a.id, b.id));
+});
+
+await test('arrows cannot start or end on a loop body', () => {
+  const d = M.emptyDiagram();
+  const body = M.addShape(d, 'loopbody', 0, 0, '');
+  const p = M.addShape(d, 'process', 0, 3 * CM, 'x = 1');
+  assert(/loop body/.test(M.arrowProblem(d, body.id, p.id)), 'from loop body allowed');
+  assert(/loop body/.test(M.arrowProblem(d, p.id, body.id)), 'to loop body allowed');
 });
 
 await test('deleting a shape deletes its arrows', () => {

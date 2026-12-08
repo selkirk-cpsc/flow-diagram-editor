@@ -275,9 +275,19 @@ function pathCost(pts, from, to, boxes, segments) {
     length += Math.abs(q.x - p.x) + Math.abs(q.y - p.y);
     for (const box of boxes) {
       const own = box.id === from.shape.id || box.id === to.shape.id;
-      // Arrows cross loop body boundaries freely, unless the arrow
-      // starts or ends on that loop body.
-      if (box.container && !own) continue;
+      if (box.container && !own) {
+        // An arrow from a shape inside a loop body to one outside (like a
+        // loop-back) crosses the dashed border on its first line and then
+        // stays outside, as in the course's TikZ diagrams; an arrow coming
+        // in crosses it on its last line. Otherwise arrows cross loop
+        // bodies freely.
+        const fromIn = inside(from.shape, box);
+        const toIn = inside(to.shape, box);
+        if (fromIn === toIn) continue;
+        if ((fromIn && i === 1) || (toIn && i === pts.length - 1)) continue;
+        if (segmentHitsBox(p, q, box, 4)) hits++;
+        continue;
+      }
       // Shrink the arrow's own shapes a little so touching their port is
       // not a hit; grow the others so arrows keep clear of them.
       if (segmentHitsBox(p, q, box, own ? -1 : 4)) hits++;
@@ -288,6 +298,10 @@ function pathCost(pts, from, to, boxes, segments) {
     }
   }
   return hits * HIT + (pts.length - 2) * BEND + length + (shared > 0 ? OVERLAP + shared * 4 : 0);
+}
+
+function inside(shape, box) {
+  return shape.x > box.left && shape.x < box.right && shape.y > box.top && shape.y < box.bottom;
 }
 
 // Length over which two axis-aligned segments run along the same line.

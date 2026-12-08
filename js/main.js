@@ -196,7 +196,8 @@ function renderOverlay() {
 
   for (const id of portShapes) {
     const g = state.scene.geo.get(id);
-    if (!g) continue;
+    // Loop bodies are boundaries: arrows go to the shapes inside them.
+    if (!g || isContainer(g.shape)) continue;
     for (const side of SIDES) {
       const p = g.ports[side];
       const isTarget = drag?.kind === 'connect' && drag.target?.id === id && drag.target?.side === side;
@@ -574,7 +575,7 @@ function connectTarget(e) {
     return { id, side };
   }
   const s = shapeAt(toWorld(e.clientX, e.clientY), 8 / state.view.zoom);
-  return s ? { id: s.id, side: null } : null;
+  return s && !isContainer(s) ? { id: s.id, side: null } : null;
 }
 
 // Double-clicks are detected here rather than with the dblclick event:

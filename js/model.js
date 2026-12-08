@@ -16,7 +16,7 @@
 // optional: the points an arrow bent by hand passes through (both sides
 // are then set).
 
-import { SHAPE_TYPES, SIDES } from './shapes.js';
+import { SHAPE_TYPES, SIDES, isContainer } from './shapes.js';
 
 export const FORMAT = 'cpsc100-flow-diagram';
 export const VERSION = 1;
@@ -66,6 +66,9 @@ export function outgoing(diagram, shapeId) {
 export function arrowProblem(diagram, fromId, toId) {
   if (fromId === toId) return 'An arrow must go to a different shape.';
   const from = findShape(diagram, fromId);
+  if (isContainer(from) || isContainer(findShape(diagram, toId))) {
+    return 'Arrows go to the shapes inside a loop body, not to the loop body itself.';
+  }
   if (diagram.arrows.some((a) => a.from === fromId && a.to === toId)) {
     return 'These shapes are already connected.';
   }

@@ -26,8 +26,9 @@ boundary and a green function block.
 - **Move**: drag a shape. It snaps into line with nearby shapes.
 - **Resize**: select a shape and drag a corner. **Reset size** undoes it.
 - **Loop body**: a dashed boundary. Select it and click a shape in the
-  palette to add that shape inside it. Shapes inside move with it. Draw
-  the loop-back arrow from the loop body to the decision.
+  palette to add that shape inside it. Shapes inside move with it.
+  Arrows do not attach to the loop body itself: draw the loop-back arrow
+  from the last shape inside it to the decision.
 - **Delete**: select a shape or arrow and press Delete.
 - **Zoom and move around**: pinch or Ctrl + scroll to zoom. Scroll or
   drag the background to move around.
