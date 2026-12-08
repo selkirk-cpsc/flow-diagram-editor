@@ -7,6 +7,7 @@ import * as M from '../js/model.js';
 import { buildScene, labelBox } from '../js/render.js';
 import { dragBend, dragSegment } from '../js/routing.js';
 import { History } from '../js/history.js';
+import { AUTOSAVE_KEY, loadDraft, saveDraft } from '../js/autosave.js';
 import { emptyTests, layoutTestTable } from '../js/testplan.js';
 import { exportPDF, exportPNG, exportSVG, readDiagramFile } from '../js/export.js';
 import { extractJSONFromPDF, pdfString } from '../js/pdf.js';
@@ -462,6 +463,37 @@ await test('undo removes a typed test row', () => {
   assert(M.fromJSON(h.undo()).tests[3].input === '', 'undo the typing');
   assert(M.fromJSON(h.undo()).tests.length === 3, 'undo the new row');
   assert(M.fromJSON(h.redo()).tests.length === 4, 'redo');
+});
+
+// A stand-in for localStorage.
+function fakeStorage({ full = false } = {}) {
+  const data = new Map();
+  return {
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => { if (full) throw new DOMException('full', 'QuotaExceededError'); data.set(k, String(v)); },
+    data,
+  };
+}
+
+await test('autosave keeps the diagram, its tests and the file name', () => {
+  const store = fakeStorage();
+  assert(loadDraft(store) === null, 'nothing saved yet');
+  const d = whileLoop();
+  d.tests = structuredClone(SAMPLE_TESTS);
+  assert(saveDraft(store, { json: M.toJSON(d), fileBase: 'a1-q1', dirty: true }));
+  const back = loadDraft(store);
+  assert(M.toJSON(back.diagram) === M.toJSON(d), 'same diagram');
+  assert(back.diagram.tests[0].input === '150\n1 30', 'tests kept');
+  assert(back.fileBase === 'a1-q1' && back.dirty === true);
+});
+
+await test('autosave ignores broken data and reports a full browser', () => {
+  const store = fakeStorage();
+  store.setItem(AUTOSAVE_KEY, '{not json');
+  assert(loadDraft(store) === null, 'broken JSON');
+  store.setItem(AUTOSAVE_KEY, JSON.stringify({ diagram: '{"format":"other"}' }));
+  assert(loadDraft(store) === null, 'not a diagram');
+  assert(saveDraft(fakeStorage({ full: true }), { json: '{}', fileBase: 'x', dirty: false }) === false);
 });
 
 await test('loading rejects files that are not diagrams', () => {

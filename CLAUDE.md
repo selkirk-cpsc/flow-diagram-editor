@@ -73,10 +73,7 @@ So, in the editor:
 
 ### Shape ladder
 
-The course unlocks shapes week by week. The editor should support
-limiting the palette to what a week allows (e.g. a setting or a URL
-parameter such as `?week=4`), so students in early weeks only see the
-shapes they know:
+The course unlocks shapes week by week:
 
 | Week | Shapes available |
 |---|---|
@@ -84,6 +81,9 @@ shapes they know:
 | W4 | + diamond |
 | W5–W6 | + loop-back arrow, loop body |
 | W7+ | full set (+ function) |
+
+The editor does **not** limit its palette by week (no `?week=` setting):
+there is one version of the app, with every shape, for every week.
 
 ## Features, in build order
 
@@ -99,11 +99,12 @@ Build in milestones. Each one should leave a working, deployable editor.
    questions need it. Milestone 2 also adds **undo/redo** (Undo and Redo
    buttons in the left panel's Edit section, Ctrl+Z / Ctrl+Y), which
    the test plan needs.
-3. **Classroom-ready**: snap-to-grid and alignment guides, clean
-   right-angle arrow routing (especially loop-backs), autosave
-   to the browser so a closed tab does not lose work, keyboard shortcuts,
-   starter templates (`if`, `while`, `do-while`, `for`), the week-based
-   shape palette.
+3. **Classroom-ready**: autosave to the browser so a closed tab does not
+   lose work, snap-to-grid and alignment guides, clean right-angle arrow
+   routing (especially loop-backs), keyboard shortcuts. **No starter
+   templates** (`if`, `while`, ...): students must practise building
+   these patterns from scratch. A possible later idea: a separate tab
+   of fixed worked examples that students can look at and copy from.
 4. **Demo mode**: large, high-contrast rendering for a projector, and a
    **trace mode** that steps through the diagram highlighting the current
    shape and showing variable values, to match the course's tracing
@@ -143,7 +144,7 @@ belongs beside the diagram.
   the diagram.
 - The panel can be made wider or narrower by dragging its left edge. On
   a narrow window it may sit below the canvas instead.
-- Every week's palette has the panel; Assignment 1 uses it.
+- The panel is always available; Assignment 1 uses it.
 
 **What the editor must not do**
 

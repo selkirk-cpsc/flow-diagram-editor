@@ -43,6 +43,9 @@ boundary and a green function block.
   Ctrl+Z and Ctrl+Y (⌘Z and ⌘⇧Z on a Mac).
 - **Zoom and move around**: pinch or Ctrl + scroll to zoom. Scroll or
   drag the background to move around.
+- **Autosave**: the diagram and test plan are kept in the browser as you
+  work, and come back the next time the editor opens in that browser.
+  **New** starts a fresh one.
 - **Save… / Open…**: save a `.json` file and open it again later.
 - **Export PDF / PNG / SVG**: the student types the file name. Every
   export also stores the diagram inside the file, so **Open…** can load
@@ -79,6 +82,7 @@ The page runs the tests and shows pass/fail for each one.
 | `js/routing.js` | Right-angle arrow routing |
 | `js/testplan.js` | Test plan helpers and the table drawn under exports |
 | `js/history.js` | Undo / redo history |
+| `js/autosave.js` | Keeps the diagram in the browser between visits |
 | `js/render.js` | Draws a diagram as SVG |
 | `js/pdf.js` | PDF writer (no library needed) with the diagram attached |
 | `js/png.js` | Stores the diagram inside PNG files |

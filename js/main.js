@@ -7,6 +7,7 @@ import * as M from './model.js';
 import { buildScene, drawOrder, drawScene, el, labelBox, sceneBounds } from './render.js';
 import { dragBend, dragSegment } from './routing.js';
 import { History } from './history.js';
+import { loadDraft, saveDraft } from './autosave.js';
 import { FIELDS, HEADERS, filledTests } from './testplan.js';
 import { exportPDF, exportPNG, exportSVG, readDiagramFile } from './export.js';
 
@@ -136,7 +137,37 @@ const history = new History();
 function record() {
   if (history.record(M.toJSON(state.diagram))) state.dirty = true;
   updateToolbar();
+  autosaveSoon();
 }
+
+// ---------------------------------------------------------------- autosave
+
+// The diagram is saved in the browser shortly after each change (and
+// right away when the tab is closed or hidden), so closing the tab does
+// not lose work. The next visit in the same browser starts with it.
+const AUTOSAVE_DELAY = 500;
+let autosaveTimer = null;
+let autosaveWarned = false;
+
+function autosaveNow() {
+  clearTimeout(autosaveTimer);
+  autosaveTimer = null;
+  const ok = saveDraft(localStorage, { json: M.toJSON(state.diagram), fileBase: state.fileBase, dirty: state.dirty });
+  if (!ok && !autosaveWarned) {
+    autosaveWarned = true;
+    toast('This browser is not keeping your work. Click Save… to keep a copy.');
+  }
+}
+
+function autosaveSoon() {
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(autosaveNow, AUTOSAVE_DELAY);
+}
+
+window.addEventListener('pagehide', autosaveNow);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') autosaveNow();
+});
 
 function undoRedo(redo) {
   commitEdit();
@@ -152,6 +183,7 @@ function undoRedo(redo) {
   state.dirty = true;
   render();
   renderTests();
+  autosaveSoon();
 }
 
 function sceneArrow(id) {
@@ -584,6 +616,7 @@ textEditor.addEventListener('input', () => {
   applyEditorText();
   render();
   positionEditor();
+  autosaveSoon();
 });
 
 textEditor.addEventListener('keydown', (e) => {
@@ -971,6 +1004,7 @@ async function saveJSON() {
   if (!name) return;
   download(new Blob([M.toJSON(state.diagram)], { type: 'application/json' }), name);
   state.dirty = false;
+  autosaveSoon();
 }
 
 async function exportAs(kind) {
@@ -988,6 +1022,7 @@ async function exportAs(kind) {
     else blob = new Blob([exportSVG(state.diagram).text], { type: 'image/svg+xml' });
     download(blob, name);
     state.dirty = false;
+    autosaveSoon();
   } catch (err) {
     console.error(err);
     toast('Sorry, the export did not work. Please try again.');
@@ -1013,6 +1048,7 @@ async function openFile(file) {
     render();
     renderTests();
     fitView();
+    autosaveSoon();
   } catch (err) {
     console.error(err);
     toast(err.message || 'Sorry, this file could not be opened.');
@@ -1031,6 +1067,7 @@ function newDiagram() {
   render();
   renderTests();
   fitView();
+  autosaveSoon();
 }
 
 $('file-input').addEventListener('change', (e) => {
@@ -1177,6 +1214,7 @@ testRows.addEventListener('input', (e) => {
   state.diagram.tests[box.dataset.row][box.dataset.field] = box.value;
   state.dirty = true;
   grow(box);
+  autosaveSoon();
 });
 
 // A finished edit of a box (it loses focus) is one undo step.
@@ -1255,11 +1293,24 @@ function initTestPanel() {
 
 // ---------------------------------------------------------------- start
 
+// Start with the diagram autosaved in this browser, if there is one.
+function restoreDraft() {
+  let draft = null;
+  try { draft = loadDraft(localStorage); } catch { /* storage turned off */ }
+  if (!draft) return false;
+  state.diagram = draft.diagram;
+  state.fileBase = draft.fileBase;
+  state.dirty = draft.dirty;
+  return draft.diagram.shapes.length > 0 || filledTests(draft.diagram.tests).length > 0;
+}
+
 buildPalette();
+const restored = restoreDraft();
 initTestPanel();
 history.reset(M.toJSON(state.diagram));
 render();
 fitView();
+if (restored) toast('Your diagram from last time is back. Click New to start a new one.');
 
 // For automated tests.
 window.__editor = { state, render, addNewShape, history, record };
