@@ -27,7 +27,9 @@ boundary and a green function block.
 - **Move an arrow's path**: click the arrow, then drag a circle (a
   corner) or a square (the middle of a line). The arrow keeps its right
   angles. Click **Auto route** to let the editor choose the path again.
-- **Move**: drag a shape. It snaps into line with nearby shapes.
+- **Move**: drag a shape. It snaps into line with nearby shapes. Turn on
+  **Snap to grid** to make shapes also jump to the grid of dots (every
+  0.5 cm); the editor remembers the setting.
 - **Resize**: select a shape and drag a corner. **Reset size** undoes it.
 - **Loop body**: a dashed boundary. Select it and click a shape in the
   palette to add that shape inside it. Shapes inside move with it.

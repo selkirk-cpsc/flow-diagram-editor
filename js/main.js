@@ -13,6 +13,7 @@ import { exportPDF, exportPNG, exportSVG, readDiagramFile } from './export.js';
 
 const PALETTE = ['startstop', 'process', 'io', 'decision', 'loopbody', 'function'];
 const SNAP = 6;              // screen px: snap centres that are this close
+const GRID = 0.5 * CM;       // the background dots; shapes snap to them
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 4;
 
@@ -31,6 +32,7 @@ const state = {
   drag: null,           // current pointer action
   editing: null,        // { kind, id, original } while typing
   guides: [],
+  snapGrid: false,      // "Snap to grid" button
   view: { x: 0, y: 0, zoom: 1.5 },
   dirty: false,
   fileBase: 'diagram',
@@ -46,9 +48,17 @@ function applyView() {
   const { w, h } = viewSize();
   const { x, y, zoom } = state.view;
   svg.setAttribute('viewBox', `${x} ${y} ${w / zoom} ${h / zoom}`);
+  // The dots are the grid, so they move and scale with the diagram.
+  // Zoomed far out, show every 2nd or 4th dot so they do not crowd.
+  let step = GRID * zoom;
+  while (step < 12) step *= 2;
+  wrap.style.backgroundSize = `${step}px ${step}px`;
+  wrap.style.backgroundPosition = `${-mod(x * zoom, step) - step / 2}px ${-mod(y * zoom, step) - step / 2}px`;
   $('zoom-level').textContent = `${Math.round(zoom * 100)}%`;
   if (state.editing) positionEditor();
 }
+
+const mod = (a, b) => ((a % b) + b) % b;
 
 function toWorld(clientX, clientY) {
   const r = svg.getBoundingClientRect();
@@ -313,15 +323,22 @@ function bendHandles(pts, z) {
 }
 
 // Snaps a dragged corner or line so it lines up with the arrow's other
-// corners, its ends, or a shape's centre.
+// corners, its ends, or a shape's centre; otherwise to the grid.
 function snapBend(p, points, skip) {
-  const tol = SNAP / state.view.zoom;
-  let bestX = null;
-  let bestY = null;
   const targets = [
     ...points.filter((_, i) => !skip.includes(i)),
     ...state.diagram.shapes.map((s) => ({ x: s.x, y: s.y })),
   ];
+  return snapPoint(p, targets);
+}
+
+// Snaps a point: each of x and y lines up with the nearest target close
+// by (shown with a pink guide line), or else, with Snap to grid on, goes
+// to the nearest grid dot.
+function snapPoint(p, targets) {
+  const tol = SNAP / state.view.zoom;
+  let bestX = null;
+  let bestY = null;
   for (const t of targets) {
     if (Math.abs(t.x - p.x) <= tol && (bestX === null || Math.abs(t.x - p.x) < Math.abs(bestX - p.x))) bestX = t.x;
     if (Math.abs(t.y - p.y) <= tol && (bestY === null || Math.abs(t.y - p.y) < Math.abs(bestY - p.y))) bestY = t.y;
@@ -329,7 +346,12 @@ function snapBend(p, points, skip) {
   const guides = [];
   if (bestX !== null) guides.push({ axis: 'x', at: bestX });
   if (bestY !== null) guides.push({ axis: 'y', at: bestY });
-  return { x: bestX ?? p.x, y: bestY ?? p.y, guides };
+  const grid = (v) => (state.snapGrid ? snapToGrid(v) : v);
+  return { x: bestX ?? grid(p.x), y: bestY ?? grid(p.y), guides };
+}
+
+function snapToGrid(v) {
+  return Math.round(v / GRID) * GRID;
 }
 
 function updateToolbar() {
@@ -405,22 +427,11 @@ function contents(container) {
     s.id !== container.id && s.x > b.left && s.x < b.right && s.y > b.top && s.y < b.bottom);
 }
 
-// Snaps a centre point so it lines up with other shapes' centres.
+// Snaps a shape's centre so it lines up with other shapes' centres, or
+// else to the grid (if Snap to grid is on).
 function snapCentre(x, y, exclude = new Set()) {
-  const tol = SNAP / state.view.zoom;
-  let bestX = null;
-  let bestY = null;
-  for (const s of state.diagram.shapes) {
-    if (exclude.has(s.id)) continue;
-    const dx = Math.abs(s.x - x);
-    const dy = Math.abs(s.y - y);
-    if (dx <= tol && (bestX === null || dx < Math.abs(bestX - x))) bestX = s.x;
-    if (dy <= tol && (bestY === null || dy < Math.abs(bestY - y))) bestY = s.y;
-  }
-  const guides = [];
-  if (bestX !== null) guides.push({ axis: 'x', at: bestX });
-  if (bestY !== null) guides.push({ axis: 'y', at: bestY });
-  return { x: bestX ?? x, y: bestY ?? y, guides };
+  const targets = state.diagram.shapes.filter((s) => !exclude.has(s.id));
+  return snapPoint({ x, y }, targets);
 }
 
 function boxesOverlap(a, b, gap) {
@@ -453,14 +464,17 @@ function defaultPosition(type, text) {
     const v = state.view;
     x = v.x + w / 2 / v.zoom;
     y = state.diagram.shapes.length ? v.y + h / 2 / v.zoom : v.y + 2 * CM;
+    if (state.snapGrid) x = snapToGrid(x);
   }
+  // On a grid dot (rounding down would bring it closer to the shape above).
+  if (state.snapGrid) y = Math.ceil(y / GRID - 0.01) * GRID;
   // Move down until it does not overlap another shape. Loop bodies are
   // boundaries, so shapes may go inside them.
   const others = state.diagram.shapes.filter((s) => !isContainer(s));
   for (let i = 0; i < 100; i++) {
     const box = geometry({ type, x, y, text, ...SHAPE_TYPES[type].defaultSize }).box;
     if (!others.some((s) => boxesOverlap(geometry(s).box, box, 0.3 * CM))) break;
-    y += 0.5 * CM;
+    y += GRID;
   }
   return { x, y };
 }
@@ -1109,6 +1123,15 @@ $('btn-delete').addEventListener('click', deleteSelected);
 $('btn-zoom-in').addEventListener('click', () => zoomCentre(1.25));
 $('btn-zoom-out').addEventListener('click', () => zoomCentre(0.8));
 $('btn-fit').addEventListener('click', fitView);
+$('btn-grid').addEventListener('click', () => setSnapGrid(!state.snapGrid));
+
+// The setting is remembered in this browser.
+function setSnapGrid(on) {
+  state.snapGrid = on;
+  $('btn-grid').setAttribute('aria-pressed', String(on));
+  $('btn-grid').classList.toggle('on', on);
+  try { localStorage.setItem('fde.snapGrid', on ? '1' : '0'); } catch { /* private mode */ }
+}
 $('btn-help').addEventListener('click', openHelp);
 $('btn-undo').addEventListener('click', () => undoRedo(false));
 $('btn-redo').addEventListener('click', () => undoRedo(true));
@@ -1305,6 +1328,7 @@ function restoreDraft() {
 }
 
 buildPalette();
+try { setSnapGrid(localStorage.getItem('fde.snapGrid') === '1'); } catch { /* private mode */ }
 const restored = restoreDraft();
 initTestPanel();
 history.reset(M.toJSON(state.diagram));

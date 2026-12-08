@@ -25,6 +25,8 @@
       <span id="zoom-level" aria-live="polite">150%</span>
       <button id="btn-zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
       <button id="btn-fit" title="Show the whole diagram">Fit</button>
+      <button id="btn-grid" class="toggle" aria-pressed="false"
+              title="When on, shapes you move jump to the grey dots">Snap to grid</button>
     </div>
     <button id="btn-tests" class="tests-button" aria-pressed="false" aria-controls="test-panel"
             title="Show or hide the test plan">Test plan</button>
@@ -122,6 +124,7 @@
       <h3>Move and resize</h3>
       <ul>
         <li>Drag a shape to move it. A pink line shows when it lines up with another shape.</li>
+        <li>Turn on <b>Snap to grid</b> (top) to make shapes jump to the grey dots as you move them.</li>
         <li>Select a shape and drag a corner to make it bigger. <b>Reset size</b> makes it normal size again.</li>
         <li>Shapes inside a loop body move with it.</li>
       </ul>

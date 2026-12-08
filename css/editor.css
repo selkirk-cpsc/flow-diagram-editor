@@ -100,6 +100,7 @@ main {
 /* Test plan panel: its own column on the right, so it never covers the
    diagram. On a narrow window it sits below the canvas instead. */
 
+.toggle.on,
 .tests-button.on {
   background: var(--accent);
   border-color: var(--accent);
